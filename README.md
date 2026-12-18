@@ -1,0 +1,35 @@
+# Anometrics
+
+Catch budget leaks and broken tracking the next morning, not next week.
+
+## Problem
+
+Advertisers often find a budget leak or a tracking failure several days after it starts. A bid change can triple spend overnight, or a broken conversion tag can drop conversions to zero. Ad platforms report the numbers, but someone still has to notice what changed. Small teams and agencies with many accounts rarely check every campaign every day, so the problem shows up in the weekly report, after the money is spent.
+
+## What it does
+
+- **Ingests** daily campaign metrics from the Google Ads API (test account) or from public/synthetic datasets.
+- **Stores** them in PostgreSQL.
+- **Detects** anomalies per campaign against a rolling baseline (z-score or median/MAD).
+- **Alerts** in plain language, in-app and by email, with one alert per campaign per day.
+- **Displays** KPIs, trends and alert history in an Angular dashboard.
+
+## Status
+
+In development.
+
+## Planned stack
+
+Angular · TypeScript · FastAPI (Python) · PostgreSQL · Docker · GitHub Actions · Google Cloud Run · Google Ads API
+
+## Documentation
+
+See [`docs/`](docs/) for the project overview, requirements, architecture, detection method and the PR briefs.
+
+## Author
+
+Diya Shrivastava
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

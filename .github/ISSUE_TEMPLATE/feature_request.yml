@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a new feature
+labels: [enhancement]
+body:
+  - type: input
+    id: story
+    attributes:
+      label: Story ID
+      placeholder: AN-xxx
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true
