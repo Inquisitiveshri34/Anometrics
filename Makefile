@@ -1,4 +1,4 @@
-.PHONY: help bootstrap lint test-unit test-int test up down migrate seed-demo seed-e2e api-client e2e api-dev
+.PHONY: help bootstrap lint test-unit test-int test up down logs migrate seed-demo seed-e2e api-client e2e api-dev
 
 .DEFAULT_GOAL := help
 
@@ -11,6 +11,7 @@ help:
 	@echo "  test"
 	@echo "  up"
 	@echo "  down"
+	@echo "  logs"
 	@echo "  migrate"
 	@echo "  seed-demo"
 	@echo "  seed-e2e"
@@ -20,12 +21,15 @@ help:
 
 bootstrap:
 	cd backend && uv sync
+	cd frontend && npm ci
 
 lint:
 	cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy anometrics && uv run lint-imports
+	cd frontend && npm run lint && npm run format:check
 
 test-unit:
 	cd backend && uv run pytest -m "not integration" --cov=anometrics --cov-report=term-missing
+	cd frontend && npm test
 
 test-int:
 	@echo "test-int: not available yet (added in a later PR)"
@@ -33,10 +37,13 @@ test-int:
 test: test-unit
 
 up:
-	@echo "up: not available yet (added in a later PR)"
+	docker compose up -d --build
 
 down:
-	@echo "down: not available yet (added in a later PR)"
+	docker compose down
+
+logs:
+	docker compose logs -f --tail=100
 
 migrate:
 	@echo "migrate: not available yet (added in a later PR)"
