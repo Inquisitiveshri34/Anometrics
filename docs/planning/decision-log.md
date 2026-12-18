@@ -1,0 +1,196 @@
+# Anometrics — Decision Log
+
+> Every significant design and technology decision, written as a short Architecture Decision Record (ADR): the context, the options considered, what was decided, and the consequences. Open decisions (OD1–OD5) are listed with the information needed to close them.
+
+| Field | Value |
+| --- | --- |
+| Document | `docs/planning/decision-log.md` |
+| Version | 0.2 (draft — supersedes the decision table in `02-project-description.md` §2) |
+| Author | Diya Shrivastava |
+| Last updated | 2026-12-17 |
+| Related | [architecture](../architecture/architecture.md) · [detection-method](../detection/detection-method.md) · [risk-register](risk-register.md) |
+
+---
+
+## 1. How to use this log
+
+- One entry per decision; IDs never change.
+- **Status:** `Proposed` → `Accepted` → (`Superseded by Dxx` | `Deprecated`).
+- A decision is revisited only with new evidence (e.g. evaluation results) and the change is recorded as a new entry that supersedes the old one.
+- Each entry should be readable on its own in an interview: *what was the problem, what did you choose, what did you give up?*
+
+## 2. Index
+
+| ID | Decision | Area | Status |
+| --- | --- | --- | --- |
+| D1 | Rolling 14-day baseline with z-score, ratio in alert text | Detection | Accepted (defaults to be confirmed by evaluation) |
+| D2 | Robust median/MAD method as a setting | Detection | Accepted |
+| D3 | Exclude the scored day and earlier flagged days from baselines (cap 3) | Detection | Accepted |
+| D4 | Minimum-volume rules per metric | Detection | Accepted |
+| D5 | Re-ingest a 3-day lookback window every run | Ingestion | Accepted |
+| D6 | Idempotent upserts keyed on natural keys | Data | Accepted |
+| D7 | Money as integer micros | Data | Accepted |
+| D8 | Ratio metrics calculated in a view, never stored | Data | Accepted |
+| D9 | Anomalies unique per campaign-day-metric; one grouped alert per campaign-day | Alerts | Accepted (revises the earlier "one alert per metric") |
+| D10 | Batch jobs separate from the web API | Architecture | Accepted |
+| D11 | FastAPI + Pydantic in a modular monolith | Architecture | Accepted |
+| D12 | Pluggable source adapters | Architecture | Accepted |
+| D13 | Gap-fill zero rows only after a successful fetch | Ingestion | Accepted |
+| D14 | Google Ads access via Cloud project + OAuth2; no developer token | Integration | Accepted |
+| D15 | Conversion lag of 2 days for general conversion checks; zero-conversion rule next morning | Detection | Accepted |
+| D16 | One daily pipeline job (ingest → detect → notify) | Operations | Accepted |
+| D17 | Angular signals and standalone components; no global store library | Frontend | Accepted |
+| D18 | JWT access token in memory + rotating refresh token cookie; argon2id | Security | Accepted |
+| D19 | RFC 9457 problem-details errors | API | Accepted |
+| D20 | PostgreSQL advisory locks for job concurrency | Operations | Accepted |
+| D21 | SearchStream for daily metric reports | Integration | Accepted |
+| D22 | Synthetic, manifest-described data as the primary evaluation set | Evaluation | Accepted |
+| OD1 | Database hosting | Deployment | **Open** — decide by M7 |
+| OD2 | Email provider | Alerts | **Open** — decide by M5 |
+| OD3 | Chart library | Frontend | **Open** — decide by M4 |
+| OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
+| OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
+
+---
+
+## 3. Decisions
+
+### D1 — Rolling 14-day baseline with z-score
+- **Date:** 2026-12-17 · **Status:** Accepted (default values to be confirmed by the M8 evaluation)
+- **Context:** Need a per-campaign sense of "normal" that a non-technical user can understand and a reviewer can verify.
+- **Options:** (a) fixed thresholds per campaign; (b) rolling mean ± k·σ (z-score); (c) forecasting models (Prophet, ARIMA); (d) Isolation Forest / multivariate ML.
+- **Decision:** (b) with W = 14 days, threshold 3; alert text uses the ratio ("3.2× the average"), statistics go in details.
+- **Consequences:** + explainable, no training, works after 7 days, cheap. − sensitive to outliers (→ D2), ignores weekly seasonality (→ R4), assumes rough stability.
+- **Links:** FR-07, FR-08, [detection-method](../detection/detection-method.md).
+
+### D2 — Median/MAD as an option
+- **Context:** One unflagged spike in the baseline can hide the next one (worked example 2 in the detection method).
+- **Options:** trimmed mean; winsorising; median/MAD.
+- **Decision:** median + 1.4826·MAD as method `mad`, selectable per account; both methods compared in evaluation.
+- **Consequences:** + robust; same z-like scale. − MAD = 0 on very flat data (handled by the floor); slightly harder to explain ("usual level" wording).
+
+### D3 — Exclude the scored day and flagged days (cap 3)
+- **Context:** A spike in the baseline raises tomorrow's normal; but excluding every flagged day forever would never accept a permanent change.
+- **Decision:** baseline = up to W clean days before the target; skip at most 3 flagged days, re-admitting older ones.
+- **Consequences:** + repeats are caught; + permanent changes fade into the new normal. − a few days of repeat alerts after a planned change (mitigated by mute, FR-21).
+
+### D4 — Minimum-volume rules
+- **Context:** Ratios on tiny counts swing wildly.
+- **Decision:** per-metric thresholds on baseline averages (e.g. CVR only if ≥ 30 clicks/day and ≥ 2 conversions/day), configurable.
+- **Consequences:** + far fewer meaningless alerts. − small campaigns get less coverage (volume metrics still checked).
+
+### D5 — 3-day lookback re-ingest
+- **Context:** Ad platforms credit conversions late; yesterday's numbers change.
+- **Options:** pull yesterday only; pull a lookback window; pull everything daily.
+- **Decision:** re-fetch the last 3 days each run (configurable 1–14).
+- **Consequences:** + corrections flow in; + backfill uses the same code. − 3× rows fetched (trivial at this scale); requires revision tracking and re-scoring (FR-05, FR-07 rule 6).
+
+### D6 — Idempotent upserts on natural keys
+- **Decision:** `INSERT … ON CONFLICT … DO UPDATE … WHERE … IS DISTINCT FROM …` on `(campaign_id, metric_date)`; similar keys for anomalies, alerts and notifications.
+- **Consequences:** + safe re-runs and retries (NFR-02); + unchanged rows are no-ops. − slightly more complex SQL.
+
+### D7 — Money as integer micros
+- **Decision:** `BIGINT` micros, matching the Google Ads `cost_micros` field; formatting only at the edges.
+- **Consequences:** + no floating-point rounding; + no conversion for the main source. − must remember to convert CSV money once (done in the adapter).
+
+### D8 — Ratios calculated, never stored
+- **Decision:** `v_campaign_daily` computes CTR, CPC, CVR, CPA, ROAS with `NULLIF` guards.
+- **Consequences:** + one source of truth; + no stale values after revisions. − computed on every read (cheap at this scale).
+
+### D9 — Grouped alerts per campaign-day
+- **Date:** 2026-12-17 · **Status:** Accepted (revises the first draft, which grouped per campaign-metric-day)
+- **Context:** A budget typo moves cost, clicks and CPC together; three alerts for one incident annoy users (persona P2).
+- **Decision:** anomalies unique on `(campaign, date, metric)`; alerts unique on `(campaign, date)` with severity = max; re-notify only if severity increases.
+- **Consequences:** + one message per incident; + idempotent notifications. − headline must pick one metric (priority order in the alert spec).
+
+### D10 — Jobs separate from the API
+- **Decision:** ingest/detect/notify run as a Cloud Run **job**, not as background tasks in the web server.
+- **Consequences:** + API stays responsive and can scale to zero; + jobs retry independently. − two deployable units from one image.
+
+### D11 — FastAPI + Pydantic, modular monolith
+- **Options:** FastAPI; Django REST Framework; Node/Express; microservices.
+- **Decision:** FastAPI with Pydantic models in one Python package with enforced module boundaries (import-linter).
+- **Consequences:** + typed models and OpenAPI for free; + same language as detection and data code; + one codebase to deploy. − fewer batteries included than Django (auth built by hand, carefully).
+
+### D12 — Pluggable source adapters
+- **Decision:** `SourceAdapter` protocol with `GoogleAdsSource` and `CsvDatasetSource`; everything downstream is source-agnostic.
+- **Consequences:** + demo and evaluation on datasets while the API path is proven separately; + future platforms are additive. − a common row format must be maintained.
+
+### D13 — Gap-fill only after a successful fetch
+- **Context:** The Google Ads API omits all-zero rows when segmenting by date; a stopped campaign would look like "no data".
+- **Decision:** after a `succeeded` fetch, insert zero rows (`is_filled = true`) for enabled campaigns from their first active day; never after failed/partial fetches.
+- **Consequences:** + total outages are detected (F5, F7); + unknown never becomes zero. − requires tracking `first_active_date` and status-change dates.
+
+### D14 — Cloud-project access + OAuth2, no developer token
+- **Context:** Google sunset developer tokens on 9 Sep 2026; access levels now belong to Google Cloud projects, and the API ignores developer tokens (a future major version will reject them).
+- **Decision:** enable the API in a Cloud project (Test access), use OAuth2 refresh-token flow with a login customer ID; do not send a developer token.
+- **Consequences:** + simpler setup; + future-proof. − many online examples are outdated (documented in troubleshooting).
+
+### D15 — Conversion lag + next-morning zero-conversion rule
+- **Context:** Scoring conversions the next morning creates false drops; waiting delays the most expensive failure (broken tag).
+- **Decision:** general conversion checks run 2 days late (configurable); a dedicated zero-conversion rule (baseline ≥ 3/day, clicks ≥ 50% of normal) runs the next morning.
+- **Consequences:** + fast where it matters, quiet elsewhere. − partial conversion drops are reported 2 days later; the zero rule can fire by chance at low baselines (worded "may be").
+
+### D16 — Single daily pipeline job
+- **Decision:** one scheduled Cloud Run job runs ingest → detect → notify in order; separate CLI commands remain for manual work.
+- **Consequences:** + ordering guaranteed without cross-job coordination; + one run ID for the day. − a failure in ingest for one account doesn't stop others, but the whole pipeline shares one timeout (30 min, ample).
+
+### D17 — Angular signals, no store library
+- **Decision:** standalone components, signals for state, services for shared state; no NgRx in v1.
+- **Consequences:** + less boilerplate; + modern Angular idioms. − if state grows complex, a store may be needed later.
+
+### D18 — Token design
+- **Decision:** 15-minute JWT access token held in memory; 7-day opaque refresh token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie, rotated on each use, stored hashed, with family revocation on reuse; argon2id password hashing.
+- **Consequences:** + XSS can't read the refresh token; + stolen refresh tokens are detectable. − more moving parts than a single long-lived token.
+
+### D19 — RFC 9457 problem details
+- **Decision:** all errors as `application/problem+json` with a stable `code` and `request_id`.
+- **Consequences:** + consistent frontend error handling; + standard format. − slightly more verbose responses.
+
+### D20 — Advisory locks for concurrency
+- **Decision:** `pg_try_advisory_lock` keyed on job type + account.
+- **Consequences:** + no duplicate concurrent runs without extra infrastructure. − locks are per database session; code must release them in `finally`.
+
+### D21 — SearchStream for daily reports
+- **Context:** Search pages are fixed at 10,000 rows since API v19; SearchStream returns all rows in one call and is recommended for reports.
+- **Decision:** SearchStream for metrics; library-paged Search only for small metadata queries; retry the whole stream on failure.
+- **Consequences:** + simple, fast. − a mid-stream failure re-fetches everything (tiny here).
+
+### D22 — Synthetic data as the primary evaluation set
+- **Context:** Test accounts have no metrics; real data has no labels.
+- **Decision:** manifest-described synthetic datasets with planted anomalies, multiple stress variants, and an optional public dataset (OD5).
+- **Consequences:** + measurable precision/recall; + reproducible. − risk of optimistic results (R14), stated openly in the report.
+
+---
+
+## 4. Open decisions
+
+### OD1 — Database hosting (decide by M7)
+| Option | Pros | Cons |
+| --- | --- | --- |
+| Cloud SQL for PostgreSQL | Native to Google Cloud; Cloud SQL connector; backups | Always-on instance cost; no scale-to-zero |
+| External managed Postgres with a free tier | Low or no cost at demo size | Another vendor; latency from Cloud Run; free-tier limits change |
+| Postgres in a VM | Full control | Ops burden; not managed |
+
+**Decide using:** current pricing pages checked at the time, connection limits, TLS support, backup options. Record the numbers used.
+
+### OD2 — Email provider (decide by M5)
+Options: a transactional email API (free tier), or SMTP from an existing mailbox with an app password. **Criteria:** deliverability, free quota vs demo volume, API simplicity, no domain verification blockers. Locally, mailpit is used regardless.
+
+### OD3 — Chart library (decide by M4)
+Options: ECharts (via an Angular wrapper), Chart.js (via a wrapper), D3 (hand-built). **Criteria:** shaded band + markers, keyboard/screen-reader support or easy table fallback, bundle size, Angular-version compatibility, licence. The `TrendChartComponent` wrapper keeps the choice swappable.
+
+### OD4 — Frontend hosting (decide by M7)
+Options: nginx container on Cloud Run (same platform, CSP headers under control) or a static hosting service (CDN, simpler). **Criteria:** cost, custom headers support, same-origin API routing.
+
+### OD5 — Public dataset (decide by M2)
+Run spike AN-032 against criteria C1–C7 in [data-sources §4.1](../data/data-sources.md#41-selection-criteria). If none qualifies, record "synthetic only" and its limitation.
+
+## 5. Decisions to be made from evaluation (M8)
+
+| Question | Evidence | Result entry |
+| --- | --- | --- |
+| Default method (`zscore` vs `mad`) | Grid results across all synthetic sets | New entry superseding part of D1/D2 |
+| Default window and threshold | Precision/recall trade-off table | New entry |
+| `zero_conv_min_baseline` 3 vs 5 | False zero-conversion alerts vs missed `zero_out` labels | New entry |
+| Need for same-weekday baseline | False alarms on `synthetic_seasonal_v1` | New entry (v1 or v1.1) |
