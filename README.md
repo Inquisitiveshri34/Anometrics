@@ -22,6 +22,17 @@ In development.
 
 Angular · TypeScript · FastAPI (Python) · PostgreSQL · Docker · GitHub Actions · Google Cloud Run · Google Ads API
 
+## Run the backend
+
+```bash
+make bootstrap   # install backend dependencies with uv
+make api-dev     # start the API with auto-reload on port 8000
+```
+
+Then open <http://localhost:8000/api/v1/docs> for the interactive API docs. Health check: `GET /api/v1/health`.
+
+Quality gates: `make lint` (ruff, mypy, import-linter) and `make test` (pytest with coverage).
+
 ## Documentation
 
 See [`docs/`](docs/) for the project overview, requirements, architecture, detection method and the PR briefs.
