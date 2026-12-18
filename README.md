@@ -31,7 +31,17 @@ make api-dev     # start the API with auto-reload on port 8000
 
 Then open <http://localhost:8000/api/v1/docs> for the interactive API docs. Health check: `GET /api/v1/health`.
 
-Quality gates: `make lint` (ruff, mypy, import-linter) and `make test` (pytest with coverage).
+Quality gates: `make lint` (ruff, mypy, import-linter, ESLint, Prettier) and `make test` (pytest with coverage).
+
+## Run everything with Docker
+
+```bash
+make up          # builds and starts PostgreSQL, the API, the Angular dev server and Mailpit
+```
+
+Then open <http://localhost:4200>. The API is on <http://localhost:8000/api/v1/docs> and the Mailpit inbox on <http://localhost:8025>. Use `make logs` to follow the logs and `make down` to stop the stack (the database volume is kept).
+
+Frontend only: `cd frontend && npm start` (proxies `/api` to `http://localhost:8000`).
 
 ## Documentation
 
