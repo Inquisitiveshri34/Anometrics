@@ -1,4 +1,4 @@
-.PHONY: help bootstrap lint test-unit test-int test up down migrate seed-demo seed-e2e api-client e2e
+.PHONY: help bootstrap lint test-unit test-int test up down migrate seed-demo seed-e2e api-client e2e api-dev
 
 .DEFAULT_GOAL := help
 
@@ -16,21 +16,21 @@ help:
 	@echo "  seed-e2e"
 	@echo "  api-client"
 	@echo "  e2e"
+	@echo "  api-dev"
 
 bootstrap:
-	@echo "bootstrap: not available yet (added in a later PR)"
+	cd backend && uv sync
 
 lint:
-	@echo "lint: not available yet (added in a later PR)"
+	cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy anometrics && uv run lint-imports
 
 test-unit:
-	@echo "test-unit: not available yet (added in a later PR)"
+	cd backend && uv run pytest -m "not integration" --cov=anometrics --cov-report=term-missing
 
 test-int:
 	@echo "test-int: not available yet (added in a later PR)"
 
-test:
-	@echo "test: not available yet (added in a later PR)"
+test: test-unit
 
 up:
 	@echo "up: not available yet (added in a later PR)"
@@ -52,3 +52,6 @@ api-client:
 
 e2e:
 	@echo "e2e: not available yet (added in a later PR)"
+
+api-dev:
+	cd backend && uv run uvicorn anometrics.main:create_app --factory --reload --port 8000
