@@ -45,12 +45,24 @@ class Score:
 
 def score_value(
     observed: float, window_values: Sequence[float], metric: Metric, method: Method
-) -> Score:
+) -> Score | None:
+    """Score ``observed`` against the window, or return None when it cannot be scored.
+
+    None means "missing" (like an undefined ratio, detection-method §3.2): empty or
+    non-finite inputs, or a zero effective spread (only cpc/cpa with a zero baseline,
+    where the relative floor is 0). A Score never holds inf or nan.
+    """
+    if not window_values or not math.isfinite(observed):
+        return None
+    if not all(math.isfinite(v) for v in window_values):
+        return None
     baseline, spread = centre_and_spread(window_values, method)
     effective = max(spread, spread_floor(metric, baseline))
-    diff = observed - baseline
-    # effective can only be 0 for cpc/cpa with a zero baseline
-    z = diff / effective if effective > 0 else math.copysign(math.inf, diff) if diff else 0.0
+    if not (math.isfinite(effective) and effective > 0):
+        return None
+    z = (observed - baseline) / effective
+    if not math.isfinite(z):
+        return None
     return Score(
         observed=observed,
         baseline=baseline,

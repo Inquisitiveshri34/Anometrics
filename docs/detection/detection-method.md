@@ -156,6 +156,8 @@ For the chosen window values x₁…xₙ and the target value x:
 | cpc | 0.05 × baseline (relative floor dominates) | |
 | cpa | 0.05 × baseline | |
 
+**Zero effective spread is "missing".** `cpc` and `cpa` have no absolute floor, so when the baseline is 0 the effective spread is 0 and z would be infinite. A z-score is stored `NOT NULL` and returned as JSON, so it can never be `inf` or `nan`. Like an undefined ratio (§3.2), such a value is **missing**: `score_value` returns `None`, the value is not scored and cannot be flagged. Nothing is lost: a zero `cpc` baseline means zero cost, and `cost` has an absolute floor (1 currency unit), so the change is still caught on `cost`. The same applies to empty or non-finite inputs.
+
 ### 5.3 Flagging rule
 
 A metric on a target date becomes an anomaly when **all** are true:
