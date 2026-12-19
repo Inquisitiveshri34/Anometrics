@@ -1,9 +1,6 @@
 import { expect, test } from '../support/fixtures';
 
-test('E2E-04: acknowledging with a note updates status and history', async ({
-  page,
-  checkA11y,
-}) => {
+test('E2E-04: acknowledging with a note updates status and history', async ({ page, checkA11y }) => {
   await page.goto('/alerts?severity=critical&status=open');
   await page.getByTestId('alert-row').first().getByTestId('alert-link').click();
   await page.getByTestId('status-acknowledge').click();

@@ -11,9 +11,7 @@ test.describe('signed out', () => {
     await page.getByTestId('login-password').fill(DEMO_PASSWORD);
     await page.getByTestId('login-submit').click();
     await expect(page).toHaveURL(/\/overview/);
-    await expect(page.getByTestId('account-switcher').locator('option')).toHaveText([
-      'Décor Store',
-    ]);
+    await expect(page.getByTestId('account-switcher').locator('option')).toHaveText(['Décor Store']);
   });
 
   test('a wrong password shows a clear message', async ({ page }) => {
@@ -62,9 +60,7 @@ test.describe('as meera', () => {
       data: { email: 'arjun@example.com', password: DEMO_PASSWORD },
     });
     const token = (await login.json()).access_token as string;
-    const alerts = await (
-      await arjun.get('/api/v1/alerts', { headers: { Authorization: `Bearer ${token}` } })
-    ).json();
+    const alerts = await (await arjun.get('/api/v1/alerts', { headers: { Authorization: `Bearer ${token}` } })).json();
     const foreignId = alerts.items[0].id as string;
     await arjun.dispose();
 

@@ -4,18 +4,11 @@ import { expect, test } from '../support/fixtures';
 async function openCampaignX(page: Page) {
   await page.goto('/overview');
   await page.getByTestId('account-switcher').selectOption({ label: 'Décor Store' });
-  await page
-    .getByTestId('campaign-row')
-    .filter({ hasText: 'Campaign X' })
-    .getByTestId('campaign-link')
-    .click();
+  await page.getByTestId('campaign-row').filter({ hasText: 'Campaign X' }).getByTestId('campaign-link').click();
   await expect(page.getByTestId('trend-chart')).toBeVisible();
 }
 
-test('E2E-02: the spike marker opens an alert detail that explains it', async ({
-  page,
-  checkA11y,
-}) => {
+test('E2E-02: the spike marker opens an alert detail that explains it', async ({ page, checkA11y }) => {
   await openCampaignX(page);
   await page.getByTestId('anomaly-marker').filter({ hasText: '25 Jan 2026' }).click();
   await expect(page).toHaveURL(/\/alerts\/[0-9a-f-]{36}/);
@@ -41,9 +34,7 @@ test('E2E-03: filters and sort are applied and kept in the URL', async ({ page }
   await expect(page).toHaveURL(/sort=severity/);
   const rows = page.getByTestId('alert-row');
   await expect(rows.first()).toBeVisible();
-  for (const severity of await rows.evaluateAll((els) =>
-    els.map((e) => e.getAttribute('data-severity')),
-  )) {
+  for (const severity of await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-severity')))) {
     expect(severity).toBe('critical');
   }
   await page.reload();
