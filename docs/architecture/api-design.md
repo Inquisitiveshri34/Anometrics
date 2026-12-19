@@ -226,9 +226,9 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 }
 ```
 
-`cpa` is `null` (display `"—"`) without conversions. `open_alerts` counts the campaign's alerts with status `open`, by severity, like the account-level field. `muted_until` is always `null` until mutes arrive (PR-18).
+`cpa` is `null` (display `"—"`) without conversions. `open_alerts` counts the campaign's alerts with status `open`, by severity, like the account-level field. `muted_until` is the end of the campaign's active mute, or `null`.
 
-**`GET /campaigns/{campaign_id}`** → `id, account_id, account_name, name, status, channel_type, first_active_date, currency_code, time_zone, open_alerts, muted_until`.
+**`GET /campaigns/{campaign_id}`** → `id, account_id, account_name, name, status, channel_type, first_active_date, currency_code, time_zone, open_alerts, muted_until, muted_mute_id` (`muted_mute_id` is the id of the active mute, so the page can end it; `null` when not muted).
 
 **Ranges and implementation notes (PR-11).** `from`/`to` are `YYYY-MM-DD`; a bad date, `from` after `to`, or a range over 400 days is a `422 VALIDATION_FAILED` (bad query or path parameters are always `422`; `400` is only for a malformed JSON body). A missing `to` is the last complete day in the account's time zone, a missing `from` is 7 days earlier (90 for series). KPI sums are taken in SQL and ratios come from the sums; a period with no rows at all gives `value: null` / `"—"` rather than zero. `change_pct` is `null` when the previous value is `0` or `null`. `is_good` is true when the change is zero or unknown, or points the good way (more clicks, conversions and CTR; less spend and CPA).
 
@@ -333,7 +333,7 @@ Email recipients are partly masked in API responses (`m***@example.com`); an in-
 ```json
 { "status": "acknowledged", "note": "Budget typo fixed in Google Ads" }
 ```
-→ `200` updated alert; `409 INVALID_STATUS_TRANSITION`; `404`.
+→ `200` updated alert detail; `409 INVALID_STATUS_TRANSITION`; `404`. Allowed moves: `open` → `acknowledged`, `dismissed`, `false_positive`; `acknowledged` → `dismissed`, `false_positive`. Repeating the current status returns `200` without a new event. `retracted` is system-only and is rejected with `422`.
 
 **`POST /alerts/bulk-status`**
 ```json
@@ -345,10 +345,10 @@ Email recipients are partly masked in API responses (`m***@example.com`); an in-
 
 > **Build order:** the `/notifications` endpoints need a logged-in user, so they ship in PR-18 (with the unread count), not PR-12. PR-12 covers `GET /alerts` and `GET /alerts/{alert_id}` only.
 
-- `GET /notifications?unread=true&page=1` → in-app notifications with alert headline and link.
+- `GET /notifications?unread=true&page=1` → page of the signed-in user's delivered in-app notifications, newest first: `id, alert_id, severity, campaign_name, headline, created_at, read_at`. `skipped_muted` rows never appear. Someone else's notification is `404`.
 - `GET /notifications/unread-count` → `{ "count": 3 }` (polled every 60 s by the frontend).
 - `POST /notifications/{id}/read` → `204`.
-- `POST /campaigns/{campaign_id}/mutes` body `{ "days": 3, "reason": "Sale launch" }` (`days` ∈ 1, 3, 7, 14) → `201` mute with `ends_at`.
+- `POST /campaigns/{campaign_id}/mutes` body `{ "days": 3, "reason": "Sale launch" }` (`days` ∈ 1, 3, 7, 14, otherwise `422`) → `201` `{ id, campaign_id, starts_at, ends_at, reason }`. While a mute is active, new alerts of the campaign are stored with `is_muted = true` and their notifications are recorded as `skipped_muted` (no delivery).
 - `DELETE /campaigns/{campaign_id}/mutes/{mute_id}` → `204`.
 
 ### 6.7 Settings
