@@ -40,6 +40,8 @@ data/
     └── synthetic_v1.labels.csv
 ```
 
+**Path rule:** every path inside a manifest (`file.path`, `labels_file`) is relative to the manifest file's own folder, so `data/manifests/synthetic_v1.yaml` uses `file.path: ../raw/synthetic_v1.csv`.
+
 Rule: manifests and labels for synthetic data are committed; raw CSVs never are (they are regenerated from the manifest + seed).
 
 ---
@@ -55,7 +57,7 @@ Rule: manifests and labels for synthetic data are committed; raw CSVs never are 
 | `source` | enum | yes | `synthetic` · `public` · `google_ads_export` |
 | `origin` | object | if `public` | `publisher`, `url`, `retrieved_on` (date), `citation` |
 | `licence` | object | yes | `name` (e.g. `generated`, `CC-BY-4.0`), `url`, `allows_redistribution` (bool), `notes` |
-| `file` | object | yes | `path` (relative to repo), `format` (`csv`), `delimiter` (default `,`), `encoding` (default `utf-8`), `header` (bool) |
+| `file` | object | yes | `path` (relative to the manifest file's folder), `format` (`csv`), `delimiter` (default `,`), `encoding` (default `utf-8`), `header` (bool) |
 | `checksum_sha256` | string | yes* | 64 hex chars. *For synthetic sets, written by the generator |
 | `date_range` | object | yes | `start`, `end` (inclusive); `start ≤ end` |
 | `timezone` | string | yes | IANA name; applies to all dates in the file |
@@ -65,7 +67,7 @@ Rule: manifests and labels for synthetic data are committed; raw CSVs never are 
 | `accounts` | list | no | Optional names/time zones/currencies per account code if they differ from the defaults |
 | `generator` | object | if `synthetic` | See §5 |
 | `injected_anomalies` | list | no | See §6; required (may be empty) for datasets used in evaluation |
-| `labels_file` | string | if anomalies listed | Path to the labels CSV |
+| `labels_file` | string | no | Path to the labels CSV, relative to the manifest file's folder |
 | `notes` | string | no | Free text |
 
 ## 4. `column_map`
@@ -183,7 +185,7 @@ title: Synthetic campaigns v1 (main evaluation set)
 description: 3 accounts, 12 campaigns, 120 days with weekly seasonality and 15 planted anomalies.
 source: synthetic
 licence: { name: generated, url: null, allows_redistribution: true, notes: "Created by scripts/generate.py" }
-file: { path: data/raw/synthetic_v1.csv, format: csv, delimiter: ",", encoding: utf-8, header: true }
+file: { path: ../raw/synthetic_v1.csv, format: csv, delimiter: ",", encoding: utf-8, header: true }
 checksum_sha256: "<written by generator>"
 date_range: { start: 2026-01-01, end: 2026-04-30 }
 timezone: Asia/Kolkata
@@ -229,7 +231,7 @@ injected_anomalies:
       note: "Tag removed in site deploy" }
   - { id: A03, account: ACC1, campaign: C-03, type: cpc_spike, start: 2026-04-05,
       params: { factor: 2.0 }, expected_metrics: [cpc, cost], expected_severity: warning }
-labels_file: data/labels/synthetic_v1.labels.csv
+labels_file: ../labels/synthetic_v1.labels.csv
 ```
 
 (The full `synthetic_v1` manifest lists all 3 accounts, 12 campaigns and 15 anomalies.)
@@ -290,9 +292,9 @@ Precision = TP alerts ÷ all alerts; recall = TP labels ÷ all labels. Labels of
 | V8 | No duplicate `(account, campaign, date)` rows | `ROW_DUPLICATE` |
 | V9 | `injected_anomalies` reference existing accounts/campaigns and dates in range; IDs unique | `ANOMALY_INVALID` |
 | V10 | `lag_profile` sums to 1 (±0.001) | `MANIFEST_VALUE` |
-| V11 | If `licence.allows_redistribution` is false, the file path is under `data/raw/` (ignored by Git) | `LICENCE_RULE` |
+| V11 | If `licence.allows_redistribution` is false, the resolved file path is under a `data/raw/` folder (ignored by Git) | `LICENCE_RULE` |
 
-Errors are printed with a JSON-path-like location, e.g. `injected_anomalies[2].start: 2026-05-03 is after date_range.end 2026-04-30`.
+`anometrics data validate` prints `OK: <dataset_id> (<n> accounts, <m> campaigns, <r> rows)` and exits 0, or one line `<CODE> <path>: <message>` per issue and exits 1. Row problems (`ROW_INVALID`, `ROW_DUPLICATE`) name the 1-based file line (header = line 1). Errors are printed with a JSON-path-like location, e.g. `injected_anomalies[2].start: 2026-05-03 is after date_range.end 2026-04-30`.
 
 ## 9. Versioning
 
@@ -312,7 +314,7 @@ Errors are printed with a JSON-path-like location, e.g. `injected_anomalies[2].s
 
 ## 11. JSON Schema (excerpt)
 
-The full schema lives at `backend/anometrics/sources/manifest.schema.json` and is used by `validate`.
+The full schema lives at [`backend/anometrics/sources/manifest.schema.json`](../../backend/anometrics/sources/manifest.schema.json) (JSON Schema draft 2020-12) and is used by `validate`. YAML dates (`start: 2026-01-01`) are normalised to ISO strings before validation, so quoted and unquoted dates are both accepted.
 
 ```json
 {
