@@ -71,10 +71,11 @@ export class AccountContext {
   }
 
   /** Writes the selection to the URL (`?account=`), keeping the other query parameters. */
-  select(id: string): void {
+  select(id: string, options: { replaceUrl?: boolean } = {}): void {
     void this.router.navigate([], {
       queryParams: { account: id === '' ? ALL_ACCOUNTS : id },
       queryParamsHandling: 'merge',
+      replaceUrl: options.replaceUrl ?? false,
     });
   }
 

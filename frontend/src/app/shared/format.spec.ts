@@ -1,4 +1,4 @@
-import { formatCount, formatDay, formatSeriesValue } from './format';
+import { formatAxisValue, formatCount, formatDay, formatSeriesValue } from './format';
 
 describe('formatCount', () => {
   it.each([
@@ -29,5 +29,13 @@ describe('formatSeriesValue', () => {
     expect(formatSeriesValue('ratio', 'USD', 0.0345)).toBe('3.45%');
     expect(formatSeriesValue('count', 'USD', 3957)).toBe('3,957');
     expect(formatSeriesValue('count', 'USD', null)).toBe('—');
+  });
+});
+
+describe('formatAxisValue', () => {
+  it('drops decimals on money and keeps other units readable', () => {
+    expect(formatAxisValue('currency', 'INR', 18000)).toBe('₹18,000');
+    expect(formatAxisValue('count', 'INR', 2500)).toBe('2,500');
+    expect(formatAxisValue('ratio', 'INR', 0.035)).toBe('3.5%');
   });
 });

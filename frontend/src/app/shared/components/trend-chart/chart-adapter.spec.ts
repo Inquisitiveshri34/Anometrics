@@ -97,3 +97,19 @@ describe('axisDays', () => {
     expect(axisDays(series([]), null)).toEqual([]);
   });
 });
+
+describe('axisDays start', () => {
+  it('starts at the first day with data when that is later than the range start', () => {
+    const days = axisDays(series([point('2026-01-03'), point('2026-01-04')]), {
+      from: '2025-12-30',
+      to: '2026-01-05',
+    });
+    expect(days[0]).toBe('2026-01-03');
+    expect(days[days.length - 1]).toBe('2026-01-05');
+  });
+
+  it('keeps the range start when data begins earlier', () => {
+    const days = axisDays(series([point('2025-12-01')]), { from: '2025-12-30', to: '2026-01-01' });
+    expect(days[0]).toBe('2025-12-30');
+  });
+});

@@ -14,7 +14,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import type { Series } from '../../../core/api/api-client';
-import { formatDay, formatSeriesValue } from '../../format';
+import { formatAxisValue, formatDay, formatSeriesValue } from '../../format';
 
 Chart.register(
   LineController,
@@ -66,8 +66,12 @@ function eachDay(from: string, to: string): string[] {
 
 /** The dates on the x axis: the whole range when given, so days without data are visible gaps. */
 export function axisDays(series: Series, range: DayRange | null): string[] {
-  if (range) return eachDay(range.from, range.to);
   const dates = series.points.map((p) => p.date);
+  if (range) {
+    // Start at the later of the range start and the first day with data: no empty space before it.
+    const first = dates.length && dates[0] > range.from ? dates[0] : range.from;
+    return eachDay(first, range.to);
+  }
   return dates.length ? eachDay(dates[0], dates[dates.length - 1]) : [];
 }
 
@@ -169,7 +173,12 @@ export function buildChartConfig(
           },
           grid: { display: false },
         },
-        y: { beginAtZero: false, ticks: { callback: (value) => money(Number(value)) } },
+        y: {
+          beginAtZero: false,
+          ticks: {
+            callback: (value) => formatAxisValue(series.unit, series.currency_code, Number(value)),
+          },
+        },
       },
       plugins: {
         legend: { display: false },

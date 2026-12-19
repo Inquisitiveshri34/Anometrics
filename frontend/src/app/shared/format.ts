@@ -47,3 +47,19 @@ export function formatSeriesValue(
   }
   return formatCount(value);
 }
+
+/** Shorter form of `formatSeriesValue` for axis ticks: money and counts without decimals. */
+export function formatAxisValue(
+  unit: 'currency' | 'count' | 'ratio',
+  currencyCode: string,
+  value: number,
+): string {
+  if (unit === 'currency') {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currencyCode,
+      maximumFractionDigits: 0,
+    }).format(value);
+  }
+  return formatSeriesValue(unit, currencyCode, value);
+}

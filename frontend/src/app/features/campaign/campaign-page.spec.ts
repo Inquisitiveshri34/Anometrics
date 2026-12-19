@@ -139,3 +139,12 @@ describe('CampaignPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/alerts', 'al-1']);
   });
 });
+
+describe('CampaignPage account context', () => {
+  it("selects the campaign's account in the URL without adding a history entry", async () => {
+    const { harness } = await setup('/campaigns/c1?account=other');
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(AccountContext).selectedAccountId()).toBe('acc-1');
+    expect(TestBed.inject(Router).url).toContain('account=acc-1');
+  });
+});

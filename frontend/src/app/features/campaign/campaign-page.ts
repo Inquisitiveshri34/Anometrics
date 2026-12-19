@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -133,6 +141,21 @@ export class CampaignPage {
   protected readonly title = computed(
     () => `${this.metricLabel()} for ${this.campaign()?.name ?? ''}`,
   );
+
+  /** Campaign ids whose account the header switcher has been aligned with. */
+  private syncedFor: string | null = null;
+
+  constructor() {
+    // A campaign belongs to one account: show that account in the switcher and the URL, once per
+    // campaign, so the user can still switch accounts afterwards.
+    effect(() => {
+      const account = this.account();
+      const campaignId = this.campaignId();
+      if (!account || this.syncedFor === campaignId) return;
+      this.syncedFor = campaignId;
+      untracked(() => this.context.select(account.id, { replaceUrl: true }));
+    });
+  }
 
   protected chooseMetric(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
