@@ -52,13 +52,14 @@ seed-demo:
 	docker compose exec -T api anometrics demo seed --manifest ../data/manifests/synthetic_mini.yaml
 
 seed-e2e:
-	@echo "seed-e2e: not available yet (added in a later PR)"
+	docker compose exec -T api anometrics demo seed --manifest ../data/manifests/synthetic_mini.yaml --fixture e2e
 
 api-client:
 	cd backend && uv run python scripts/export_openapi.py
+	cd frontend && npm run generate:api
 
 e2e:
-	@echo "e2e: not available yet (added in a later PR)"
+	cd frontend && npm run e2e
 
 api-dev:
 	cd backend && uv run uvicorn anometrics.main:create_app --factory --reload --port 8000

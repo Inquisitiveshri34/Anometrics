@@ -268,7 +268,7 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 
 ### 6.5 Alerts
 
-The machine-readable contract for every endpoint is the committed file [`openapi/openapi.json`](../../openapi/openapi.json), regenerated with `make api-client`; the CI job `contract` fails when it is out of date.
+The machine-readable contract for every endpoint is the committed file [`openapi/openapi.json`](../../openapi/openapi.json), regenerated with `make api-client`, which also regenerates the typed frontend definitions `frontend/src/app/core/api/schema.d.ts`; the CI job `contract` fails when either is out of date.
 
 **`GET /alerts`**
 
