@@ -378,6 +378,14 @@ def _anomaly_issues(
 ) -> list[ManifestIssue]:
     """V9."""
     issues: list[ManifestIssue] = []
+    if data.get("injected_anomalies") and not data.get("labels_file"):
+        issues.append(
+            ManifestIssue(
+                "ANOMALY_INVALID",
+                "labels_file",
+                "labels_file is required when injected_anomalies is not empty",
+            )
+        )
     ids: set[str] = set()
     accounts = {account for account, _ in pairs} if pairs is not None else None
     for index, anomaly in enumerate(data.get("injected_anomalies", [])):

@@ -67,7 +67,7 @@ Rule: manifests and labels for synthetic data are committed; raw CSVs never are 
 | `accounts` | list | no | Optional names/time zones/currencies per account code if they differ from the defaults |
 | `generator` | object | if `synthetic` | See §5 |
 | `injected_anomalies` | list | no | See §6; required (may be empty) for datasets used in evaluation |
-| `labels_file` | string | no | Path to the labels CSV, relative to the manifest file's folder |
+| `labels_file` | string | if anomalies listed | Path to the labels CSV (relative to the manifest file's folder) |
 | `notes` | string | no | Free text |
 
 ## 4. `column_map`
@@ -290,7 +290,7 @@ Precision = TP alerts ÷ all alerts; recall = TP labels ÷ all labels. Labels of
 | V6 | All mapped columns exist in the CSV header | `COLUMN_MISSING` |
 | V7 | Every row: date parses and is in range; numbers non-negative; IDs non-empty | `ROW_INVALID` (first 20 reported with line numbers) |
 | V8 | No duplicate `(account, campaign, date)` rows | `ROW_DUPLICATE` |
-| V9 | `injected_anomalies` reference existing accounts/campaigns and dates in range; IDs unique | `ANOMALY_INVALID` |
+| V9 | `injected_anomalies` reference existing accounts/campaigns and dates in range; IDs unique; `labels_file` is set when the list is non-empty (path `labels_file`; checked here, not in the JSON Schema, so validation reaches V9) | `ANOMALY_INVALID` |
 | V10 | `lag_profile` sums to 1 (±0.001) | `MANIFEST_VALUE` |
 | V11 | If `licence.allows_redistribution` is false, the resolved file path is under a `data/raw/` folder (ignored by Git) | `LICENCE_RULE` |
 

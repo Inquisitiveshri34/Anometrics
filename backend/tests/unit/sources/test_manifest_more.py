@@ -234,3 +234,29 @@ def test_manifest_error_message_lists_issues(tmp_path: Path) -> None:
         assert "MANIFEST_VALUE timezone:" in str(error)
     else:
         raise AssertionError("expected ManifestError")
+
+
+def test_labels_file_required_when_anomalies_listed(tmp_path: Path) -> None:
+    anomaly = {
+        "id": "A01",
+        "account": "ACC1",
+        "campaign": "C1",
+        "type": "budget_spike",
+        "start": "2026-01-02",
+        "params": {"factor": 3.0},
+        "expected_metrics": ["cost"],
+    }
+    missing = write_dataset(tmp_path / "missing", _rows(), injected_anomalies=[anomaly])
+    issues = validate_manifest(missing)
+    assert ("ANOMALY_INVALID", "labels_file") in _codes(issues)
+
+    present = write_dataset(
+        tmp_path / "present",
+        _rows(),
+        injected_anomalies=[anomaly],
+        manifest_overrides={"labels_file": "../labels/test_dataset.labels.csv"},
+    )
+    assert validate_manifest(present) == []
+
+    none_listed = write_dataset(tmp_path / "none", _rows())
+    assert ("ANOMALY_INVALID", "labels_file") not in _codes(validate_manifest(none_listed))
