@@ -37,6 +37,30 @@ jobs:
           name: coverage-xml
           path: backend/coverage.xml
 
+  backend-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: anometrics
+          POSTGRES_PASSWORD: anometrics
+          POSTGRES_DB: anometrics
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anometrics"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL_TEST: postgresql+psycopg://anometrics:anometrics@localhost:5432/anometrics_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run pytest -m integration
+
   frontend-static:
     runs-on: ubuntu-latest
     defaults:

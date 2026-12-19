@@ -554,6 +554,8 @@ Row-level security (RLS) is **not** used in v1: scoping in one repository layer 
 - Every migration has a tested `downgrade`, except data-destroying ones, which must be marked and reviewed.
 - Seed data (demo users, demo accounts) comes from CLI commands, not migrations.
 
+Revision files (PR-04, in `backend/anometrics/db/migrations/versions/`): `20270101_0001_users_auth` (users, refresh_tokens, login_attempts) → `20270101_0002_accounts_settings` (accounts, user_accounts, detection_settings, settings_history) → `20270101_0003_campaigns_metrics` (campaigns, daily_metrics, `v_campaign_daily`) → `20270101_0004_job_runs` (job_runs and the FK `daily_metrics.last_run_id`). The alert tables arrive in PR-10.
+
 Initial revision order: `users, refresh_tokens, login_attempts` → `accounts, user_accounts, detection_settings, settings_history` → `campaigns, daily_metrics, v_campaign_daily` → `job_runs` → `alerts, anomalies, alert_events, notifications` → `campaign_mutes`.
 
 ## 9. Retention (NFR-12)
