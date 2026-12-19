@@ -187,7 +187,9 @@ describe('SettingsPage', () => {
     put.flush({ ...SETTINGS, threshold: 3.5 });
     http.expectOne((r) => r.url.endsWith('/settings/history')).flush(HISTORY);
     harness.detectChanges();
-    expect(toasts.toasts().map((t) => t.message)).toContain('Settings saved');
+    expect(toasts.toasts()).toEqual([
+      expect.objectContaining({ message: 'Settings saved', kind: 'success' }),
+    ]);
   });
 
   it('shows server field errors next to the fields, without a toast', async () => {

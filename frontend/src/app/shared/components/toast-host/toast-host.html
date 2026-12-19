@@ -1,6 +1,11 @@
 <div class="toasts" aria-live="polite">
   @for (toast of toasts.toasts(); track toast.id) {
-    <div class="toast" role="alert" data-testid="toast">
+    <div
+      class="toast"
+      [class.success]="toast.kind === 'success'"
+      [attr.role]="toast.kind === 'success' ? 'status' : 'alert'"
+      data-testid="toast"
+    >
       <span>{{ toast.message }}</span>
       <button type="button" (click)="toasts.dismiss(toast.id)">Dismiss</button>
     </div>

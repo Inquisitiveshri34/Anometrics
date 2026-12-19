@@ -203,7 +203,7 @@ export class SettingsPage {
         this.saving.set(false);
         if (id !== this.accountId) return;
         this.form.set(toForm(saved));
-        this.toasts.show('Settings saved');
+        this.toasts.success('Settings saved');
         this.loadHistory(id, 1);
       },
       error: (error: unknown) => {
