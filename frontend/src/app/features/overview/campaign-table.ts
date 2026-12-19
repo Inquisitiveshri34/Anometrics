@@ -1,17 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { formatCount } from '../../shared/format';
 import type { CampaignPage } from '../../core/api/api-client';
 
 export type CampaignRow = CampaignPage['items'][number];
 type Row = CampaignRow;
 export type SortKey = 'name' | 'cost' | 'clicks' | 'conversions' | 'cpa' | 'open_alerts';
 
-export const COLUMNS: readonly { key: SortKey; label: string }[] = [
+export const COLUMNS: readonly { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: 'name', label: 'Campaign' },
-  { key: 'cost', label: 'Spend' },
-  { key: 'clicks', label: 'Clicks' },
-  { key: 'conversions', label: 'Conversions' },
-  { key: 'cpa', label: 'Cost per conversion' },
+  { key: 'cost', label: 'Spend', numeric: true },
+  { key: 'clicks', label: 'Clicks', numeric: true },
+  { key: 'conversions', label: 'Conversions', numeric: true },
+  { key: 'cpa', label: 'Cost per conversion', numeric: true },
   { key: 'open_alerts', label: 'Open alerts' },
 ];
 
@@ -60,10 +61,21 @@ export class CampaignTable {
   protected readonly sortKey = signal<SortKey | null>(null);
   protected readonly ascending = signal(true);
 
+  /** Sorted rows with every displayed cell already formatted. */
   protected readonly rows = computed(() => {
     const key = this.sortKey();
     const rows = this.campaigns();
-    return key ? sortRows(rows, key, this.ascending()) : [...rows];
+    const sorted = key ? sortRows(rows, key, this.ascending()) : [...rows];
+    return sorted.map((row) => ({
+      id: row.id,
+      name: row.name,
+      status: row.status,
+      cost: row.cost_display,
+      clicks: formatCount(row.clicks),
+      conversions: formatCount(row.conversions),
+      cpa: row.cpa_display,
+      alerts: this.alertsText(row),
+    }));
   });
 
   sortBy(key: SortKey): void {
@@ -80,7 +92,7 @@ export class CampaignTable {
     return this.ascending() ? 'ascending' : 'descending';
   }
 
-  protected alertsText(row: Row): string {
+  private alertsText(row: Row): string {
     const { critical, warning, info } = row.open_alerts;
     const total = critical + warning + info;
     if (total === 0) return 'None';

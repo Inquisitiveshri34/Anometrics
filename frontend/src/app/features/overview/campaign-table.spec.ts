@@ -100,4 +100,24 @@ describe('CampaignTable', () => {
     expect(el.querySelector('[data-testid="campaign-empty"]')).not.toBeNull();
     expect(el.querySelectorAll('[data-testid="campaign-row"]').length).toBe(0);
   });
+
+  it('formats numeric cells like the KPI cards and right-aligns their headers', () => {
+    const { el } = setup([row('Big', 1234.5, 3957, 104.98, 11.8)]);
+    const cells = Array.from(el.querySelectorAll('[data-testid="campaign-row"] td')).map((td) =>
+      td.textContent?.trim(),
+    );
+    expect(cells.slice(2, 6)).toEqual(['₹1234.5', '3,957', '105', '₹11.8']);
+    const aligned = Array.from(el.querySelectorAll('th')).map((th) => th.classList.contains('num'));
+    // Campaign, Status, Spend, Clicks, Conversions, Cost per conversion, Open alerts
+    expect(aligned).toEqual([false, false, true, true, true, true, false]);
+    const body = Array.from(el.querySelectorAll('[data-testid="campaign-row"] td'));
+    expect(body.slice(2, 6).every((td) => td.classList.contains('num'))).toBe(true);
+  });
+
+  it('shows one decimal only for non-whole conversions', () => {
+    const { el } = setup([row('Half', 10, 10, 113.9, 1)]);
+    expect(el.querySelectorAll('[data-testid="campaign-row"] td')[4].textContent?.trim()).toBe(
+      '113.9',
+    );
+  });
 });
