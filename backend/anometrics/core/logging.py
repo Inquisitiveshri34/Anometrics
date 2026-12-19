@@ -52,3 +52,17 @@ def bind_context(**kwargs: Any) -> None:
 
 def clear_context() -> None:
     structlog.contextvars.clear_contextvars()
+
+
+def bind_run(run_id: object) -> None:
+    """Attach `run_id` to every following log line in this context."""
+    bind_context(run_id=str(run_id))
+
+
+def bind_account(account_id: object) -> None:
+    """Attach `account_id` to every following log line in this context."""
+    bind_context(account_id=str(account_id))
+
+
+def unbind_account() -> None:
+    structlog.contextvars.unbind_contextvars("account_id")
