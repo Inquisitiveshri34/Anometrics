@@ -33,3 +33,6 @@ frontend/blob-report/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Frontend unit-test coverage
+frontend/coverage/

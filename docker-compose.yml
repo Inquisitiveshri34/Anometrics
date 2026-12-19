@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: anometrics
+      POSTGRES_PASSWORD: anometrics
+      POSTGRES_DB: anometrics
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anometrics"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: ./backend
+      target: dev
+    volumes:
+      - .:/workspace
+    environment:
+      ANOMETRICS_ENV: local
+      DATABASE_URL: postgresql+psycopg://anometrics:anometrics@db:5432/anometrics
+      DATABASE_URL_TEST: postgresql+psycopg://anometrics:anometrics@db:5432/anometrics_test
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: ./frontend
+      target: dev
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      - api
+    ports:
+      - "4200:4200"
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  pgdata:
