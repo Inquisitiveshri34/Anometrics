@@ -55,7 +55,7 @@ seed-e2e:
 	@echo "seed-e2e: not available yet (added in a later PR)"
 
 api-client:
-	@echo "api-client: not available yet (added in a later PR)"
+	cd backend && uv run python scripts/export_openapi.py
 
 e2e:
 	@echo "e2e: not available yet (added in a later PR)"
