@@ -155,3 +155,8 @@ def retract(
         {"c": campaign_id, "d": day, "m": metric.value, "run": run_id},
     )
     return bool(getattr(result, "rowcount", 0))
+
+
+def count_all(session: Session) -> int:
+    """Number of rows in `anomalies`, whatever their state."""
+    return int(session.execute(text("SELECT count(*) FROM anomalies")).scalar_one())

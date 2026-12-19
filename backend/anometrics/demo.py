@@ -9,10 +9,13 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
 from anometrics.core.clock import Clock
 from anometrics.core.errors import AnometricsError
 from anometrics.jobs.pipeline import PipelineJob
+from anometrics.repositories import alerts as alert_repo
+from anometrics.repositories import anomalies as anomaly_repo
 from anometrics.sources.csv_dataset import CsvDatasetSource
 from anometrics.sources.manifest import load_manifest
 
@@ -22,6 +25,8 @@ class DemoSummary:
     days: int
     anomalies_created: int
     alerts_created: int
+    anomalies_total: int
+    alerts_total: int
 
 
 def _data_is_current(manifest_path: Path) -> bool:
@@ -75,4 +80,7 @@ def seed_demo(
         anomalies += result.anomalies_created
         alerts += result.alerts_created
         as_of += timedelta(days=1)
-    return DemoSummary(days, anomalies, alerts)
+    with Session(engine) as session:
+        anomalies_total = anomaly_repo.count_all(session)
+        alerts_total = alert_repo.count_all(session)
+    return DemoSummary(days, anomalies, alerts, anomalies_total, alerts_total)

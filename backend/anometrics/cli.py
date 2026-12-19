@@ -281,5 +281,5 @@ def demo_seed(
         typer.echo(f"{exc.code}: {exc.message}", err=True)
         raise typer.Exit(code=1) from exc
     typer.echo(f"days replayed: {summary.days}")
-    typer.echo(f"anomalies: {summary.anomalies_created}")
-    typer.echo(f"alerts: {summary.alerts_created}")
+    typer.echo(f"anomalies: new {summary.anomalies_created}, total {summary.anomalies_total}")
+    typer.echo(f"alerts: new {summary.alerts_created}, total {summary.alerts_total}")

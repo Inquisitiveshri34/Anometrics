@@ -47,7 +47,7 @@
 | D22 | Synthetic, manifest-described data as the primary evaluation set | Evaluation | Accepted |
 | OD1 | Database hosting | Deployment | **Open** — decide by M7 |
 | OD2 | Email provider | Alerts | **Open** — decide by M5 |
-| OD3 | Chart library | Frontend | **Open** — decide by M4 |
+| OD3 | Chart library | Frontend | **Closed** — Chart.js 4 (PR-15), see [OD3](#od3--chart-library-decide-by-m4) |
 | OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
 | OD6 | Severity of conversion-ratio metrics (cpa, cvr) at low conversion counts | Detection | **Open** — decide in PR-25 (M8) |
@@ -182,6 +182,18 @@ Options: a transactional email API (free tier), or SMTP from an existing mailbox
 
 ### OD3 — Chart library (decide by M4)
 Options: ECharts (via an Angular wrapper), Chart.js (via a wrapper), D3 (hand-built). **Criteria:** shaded band + markers, keyboard/screen-reader support or easy table fallback, bundle size, Angular-version compatibility, licence. The `TrendChartComponent` wrapper keeps the choice swappable.
+
+**Decision (PR-15): OD3 closed — Chart.js 4 (`chart.js`), used directly with no Angular wrapper.**
+
+| Criterion | Chart.js 4 | ECharts 6 | D3 |
+| --- | --- | --- | --- |
+| Shaded band + markers | Yes: two datasets with `fill: '-1'` give the band; per-point `pointStyle`/colour give distinct anomaly shapes; `spanGaps: false` leaves gaps | Yes (stacked areas, `markPoint`) | Hand-built |
+| Accessibility | Canvas only, so the accessible parts are ours: `role="img"` + summary label, a button list of anomalies, and a table view of the same data (same for the other options) | Same, plus a built-in aria option | Hand-built |
+| Bundle size | Tree-shaken: about 187 kB raw / 57 kB transferred for the whole lazy campaign chunk | Several times larger even tree-shaken | Small per module, but much code to write |
+| Angular compatibility | No wrapper needed, so nothing to lag behind Angular majors | Wrapper packages trail Angular majors | No wrapper needed |
+| Licence | MIT | Apache-2.0 | ISC |
+
+**Bundle impact:** the library lives in the lazy `campaign` route chunk; the initial bundle is unchanged. **Swappability:** only `chart-adapter.ts` imports the library (checked by `scripts/verify/pr-15.sh`).
 
 ### OD4 — Frontend hosting (decide by M7)
 Options: nginx container on Cloud Run (same platform, CSP headers under control) or a static hosting service (CDN, simpler). **Criteria:** cost, custom headers support, same-origin API routing.
