@@ -13,3 +13,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Initial database schema and migrations
 - Dataset manifest validation and CSV source
 - Ingest job with idempotent upsert, lookback, gap-fill and run log
+- Synthetic data generator with anomaly injection and labels

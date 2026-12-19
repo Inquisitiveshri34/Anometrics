@@ -85,12 +85,8 @@ def write_csv(dataset: GeneratedDataset, path: Path) -> str:
     header = csv_header(manifest)
     rows = sorted(dataset.rows, key=lambda r: (r.account, r.campaign, r.metric_date))
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open(
-        "w", newline="", encoding=file_block.get("encoding", "utf-8")
-    ) as handle:
-        writer = csv.writer(
-            handle, delimiter=file_block.get("delimiter", ","), lineterminator="\n"
-        )
+    with path.open("w", newline="", encoding=file_block.get("encoding", "utf-8")) as handle:
+        writer = csv.writer(handle, delimiter=file_block.get("delimiter", ","), lineterminator="\n")
         writer.writerow([column for _, column in header] + list(REVEALED_COLUMNS))
         for row in rows:
             writer.writerow(

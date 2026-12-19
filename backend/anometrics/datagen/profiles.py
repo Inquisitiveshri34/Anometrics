@@ -30,7 +30,14 @@ class Profile:
     trend_pct_per_30d: float = 0.0
 
 
-_REQUIRED = ("base_impressions", "base_ctr", "base_cpc", "base_cvr", "avg_order_value", "daily_budget")
+_REQUIRED = (
+    "base_impressions",
+    "base_ctr",
+    "base_cpc",
+    "base_cvr",
+    "avg_order_value",
+    "daily_budget",
+)
 _NAMES = tuple(f.name for f in fields(Profile))
 
 
