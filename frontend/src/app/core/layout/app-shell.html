@@ -1,0 +1,31 @@
+<a class="skip-link" href="#main-content" data-testid="skip-link" (click)="skipToMain($event, main)"
+  >Skip to main content</a
+>
+<header>
+  <a class="title" routerLink="/overview" queryParamsHandling="preserve" data-testid="app-title"
+    >Anometrics</a
+  >
+  <nav aria-label="Main">
+    <a
+      routerLink="/overview"
+      queryParamsHandling="preserve"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      data-testid="nav-overview"
+      >Overview</a
+    >
+    <a
+      routerLink="/alerts"
+      queryParamsHandling="preserve"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      data-testid="nav-alerts"
+      >Alerts</a
+    >
+  </nav>
+  <app-account-switcher />
+</header>
+<main id="main-content" data-testid="main-content" tabindex="-1" #main>
+  <router-outlet />
+</main>
+<app-toast-host />
