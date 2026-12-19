@@ -16,6 +16,7 @@ from anometrics.core.errors import AnometricsError
 from anometrics.jobs.pipeline import PipelineJob
 from anometrics.repositories import alerts as alert_repo
 from anometrics.repositories import anomalies as anomaly_repo
+from anometrics.services import auth as auth_service
 from anometrics.sources.csv_dataset import CsvDatasetSource
 from anometrics.sources.manifest import load_manifest
 
@@ -84,3 +85,22 @@ def seed_demo(
         anomalies_total = anomaly_repo.count_all(session)
         alerts_total = alert_repo.count_all(session)
     return DemoSummary(days, anomalies, alerts, anomalies_total, alerts_total)
+
+
+# email -> (is_admin, linked external account IDs). Used by the E2E suite and `make seed-e2e`.
+E2E_USERS: dict[str, tuple[bool, tuple[str, ...]]] = {
+    "meera@example.com": (False, ("ACC1",)),
+    "arjun@example.com": (False, ("ACC2",)),
+    "sana@example.com": (False, ("ACC1", "ACC2")),
+    "admin@example.com": (True, ("ACC1", "ACC2")),
+}
+
+
+def seed_e2e_fixture(engine: Engine, password: str) -> None:
+    """Create the E2E users and their account links. Safe to run again."""
+    with Session(engine) as session:
+        for email, (is_admin, external_ids) in E2E_USERS.items():
+            auth_service.upsert_user(session, email, password, is_admin=is_admin)
+            session.flush()
+            auth_service.link_user_to_accounts(session, email, list(external_ids))
+        session.commit()
