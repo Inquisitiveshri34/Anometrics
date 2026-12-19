@@ -51,6 +51,8 @@ Read `docs/data/dataset-manifest-spec.md` §7 (labels and matching) and `docs/de
 
 **`results.md`** contains a Markdown table of the same rows and the line `User-marked false positives: N` (count of alerts with status `false_positive` in the **main** database).
 
+**Per-metric breakdown (needed for decision OD6):** `evaluation-report.md` must also report precision (and severity agreement) **broken down by metric** — at least `cpa` and `cvr` against the other metrics — so [OD6](../planning/decision-log.md) (severity of conversion-ratio metrics at low conversion counts) can be decided from the data.
+
 ## 4. Evaluation types and rules (exact)
 
 ```python

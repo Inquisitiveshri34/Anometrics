@@ -26,6 +26,10 @@ data_app = typer.Typer(no_args_is_help=True, help="Dataset tools.")
 app.add_typer(data_app, name="data")
 
 
+demo_app = typer.Typer(no_args_is_help=True, help="Demo data.")
+app.add_typer(demo_app, name="demo")
+
+
 @app.callback()
 def main() -> None:
     """Anometrics command-line tools."""
@@ -172,3 +176,110 @@ def ingest(
     typer.echo(f"run {result.run_id}: {result.status}")
     if result.status != "succeeded":
         raise typer.Exit(code=1)
+
+
+@app.command("detect")
+def detect_command(
+    as_of: Annotated[
+        str | None, typer.Option("--as-of", help="Pretend today is this date (YYYY-MM-DD).")
+    ] = None,
+    account: Annotated[
+        str | None, typer.Option("--account", help="Only this external account ID.")
+    ] = None,
+) -> None:
+    """Score every campaign, store anomalies and group them into alerts (idempotent)."""
+    from anometrics.db.session import get_engine
+    from anometrics.jobs.detect import DetectJob
+
+    as_of_date = _parse_date("--as-of", as_of)
+    try:
+        result = DetectJob(get_engine(), trigger="manual").run(
+            as_of=as_of_date, account_external_id=account
+        )
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(f"{'account':<16}{'anomalies':>10}{'retracted':>10}{'alerts':>8}  status")
+    for row in result.summaries:
+        note = f" ({row.error_code})" if row.error_code else ""
+        typer.echo(
+            f"{row.account:<16}{row.anomalies_created:>10}{row.anomalies_retracted:>10}"
+            f"{row.alerts_created:>8}  {row.status}{note}"
+        )
+    typer.echo(f"detect: {result.status}")
+    if result.status != "succeeded":
+        raise typer.Exit(code=1)
+
+
+@app.command("pipeline")
+def pipeline_command(
+    source: Annotated[str, typer.Option("--source", help="dataset, google_ads or all.")],
+    manifest: Annotated[
+        Path | None, typer.Option("--manifest", help="Dataset manifest (YAML).")
+    ] = None,
+    as_of: Annotated[
+        str | None, typer.Option("--as-of", help="Pretend today is this date (YYYY-MM-DD).")
+    ] = None,
+) -> None:
+    """Run ingest, detect and notify as one pipeline."""
+    from anometrics.db.session import get_engine
+    from anometrics.jobs.pipeline import PipelineJob
+
+    if source in ("google_ads", "all"):
+        typer.echo(f"The {source} source is not available yet.", err=True)
+        raise typer.Exit(code=2)
+    if source != "dataset":
+        raise typer.BadParameter("must be 'dataset', 'google_ads' or 'all'", param_hint="--source")
+    if manifest is None:
+        raise typer.BadParameter("--manifest is required with --source dataset")
+    as_of_date = _parse_date("--as-of", as_of)
+
+    try:
+        dataset = CsvDatasetSource(manifest, as_of=as_of_date)
+        result = PipelineJob(
+            dataset, get_engine(), trigger="manual", dataset_id=dataset.manifest.dataset_id
+        ).run(as_of=as_of_date)
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(
+        f"anomalies: {result.anomalies_created}  alerts: {result.alerts_created}  "
+        f"notifications: {result.notify.notifications_sent if result.notify else 0}"
+    )
+    typer.echo(f"run {result.run_id}: {result.status}")
+    if result.status != "succeeded":
+        raise typer.Exit(code=1)
+
+
+@demo_app.command("seed")
+def demo_seed(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Dataset manifest (YAML).")],
+    until: Annotated[
+        str | None, typer.Option("--until", help="Last as-of date (default: data end + 1 day).")
+    ] = None,
+    fixture: Annotated[
+        str | None, typer.Option("--fixture", help="Extra fixtures to load (only 'e2e').")
+    ] = None,
+) -> None:
+    """Replay MANIFEST day by day through the pipeline so the dashboard has history."""
+    from anometrics.db.session import get_engine
+    from anometrics.demo import seed_demo
+
+    if fixture not in (None, "e2e"):
+        raise typer.BadParameter("must be 'e2e'", param_hint="--fixture")
+    until_date = _parse_date("--until", until)
+    try:
+        summary = seed_demo(
+            manifest,
+            get_engine(),
+            until=until_date,
+            on_day=lambda day, status: typer.echo(f"{day}: {status}"),
+        )
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"days replayed: {summary.days}")
+    typer.echo(f"anomalies: {summary.anomalies_created}")
+    typer.echo(f"alerts: {summary.alerts_created}")

@@ -1,6 +1,6 @@
 # Anometrics — Decision Log
 
-> Every significant design and technology decision, written as a short Architecture Decision Record (ADR): the context, the options considered, what was decided, and the consequences. Open decisions (OD1–OD5) are listed with the information needed to close them.
+> Every significant design and technology decision, written as a short Architecture Decision Record (ADR): the context, the options considered, what was decided, and the consequences. Open decisions (OD1–OD6) are listed with the information needed to close them.
 
 | Field | Value |
 | --- | --- |
@@ -50,6 +50,7 @@
 | OD3 | Chart library | Frontend | **Open** — decide by M4 |
 | OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
+| OD6 | Severity of conversion-ratio metrics (cpa, cvr) at low conversion counts | Detection | **Open** — decide in PR-25 (M8) |
 
 ---
 
@@ -186,6 +187,18 @@ Options: nginx container on Cloud Run (same platform, CSP headers under control)
 ### OD5 — Public dataset (decide by M2)
 Run spike AN-032 against criteria C1–C7 in [data-sources §4.1](../data/data-sources.md#41-selection-criteria). If none qualifies, record "synthetic only" and its limitation.
 
+### OD6 — Severity of conversion-ratio metrics (`cpa`, `cvr`) at low conversion counts (decide in PR-25)
+**Evidence (PR-10, `synthetic_mini` replayed day by day):** 3 of the 8 critical alerts are CPA spikes on **settled** data (scored at `as_of − 1 − lag` or later, so not a lag artefact), on campaigns with no planted anomaly: Search - Generic 25 Jan (CPA 949 vs 270), Search - Classes 29 Jan (544 vs 238) and Search - Trials 30 Jan (876 vs 311). Conversions fell to 3–8 against a usual 13–18. The conversions drop itself is far less extreme than the CPA z-score (≥ 6, so critical) suggests: with few conversions the CPA baseline spread is small and the ratio amplifies ordinary count noise.
+
+| Option | Idea | Risk |
+| --- | --- | --- |
+| (a) | Cap `cpa`/`cvr` severity at `warning` | May under-rate a real CPA blow-up |
+| (b) | Score `cpa`/`cvr` on a log scale | Changes the maths in detection-method §5; needs re-validation |
+| (c) | `cpa` is critical only if `conversions` is also anomalous | Conversions can stay normal while cost explodes (then `cost` already flags it) |
+| (d) | Raise `min_conversions` for `cvr`/`cpa` | Hides small campaigns' ratios entirely (see R5) |
+
+**Decide using:** per-metric precision and severity agreement from the PR-25 evaluation across all synthetic sets (the report must break precision down by metric). Related risk: R19.
+
 ## 5. Decisions to be made from evaluation (M8)
 
 | Question | Evidence | Result entry |
@@ -193,4 +206,5 @@ Run spike AN-032 against criteria C1–C7 in [data-sources §4.1](../data/data-s
 | Default method (`zscore` vs `mad`) | Grid results across all synthetic sets | New entry superseding part of D1/D2 |
 | Default window and threshold | Precision/recall trade-off table | New entry |
 | `zero_conv_min_baseline` 3 vs 5 | False zero-conversion alerts vs missed `zero_out` labels | New entry |
+| Severity of `cpa`/`cvr` at low conversion counts (OD6) | Per-metric precision and severity agreement | New entry closing OD6 |
 | Need for same-weekday baseline | False alarms on `synthetic_seasonal_v1` | New entry (v1 or v1.1) |
