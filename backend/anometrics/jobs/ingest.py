@@ -83,6 +83,7 @@ class IngestJob:
         date_from: date | None = None,
         date_to: date | None = None,
         account_external_id: str | None = None,
+        parent_run_id: uuid.UUID | None = None,
     ) -> IngestResult:
         infos = self._source.list_accounts()
         if account_external_id is not None:
@@ -99,6 +100,7 @@ class IngestJob:
                 trigger=self._trigger,
                 started_at=self._clock.now(),
                 source=self._source.name,
+                parent_run_id=parent_run_id,
             )
         bind_run(parent_id)
         _log.info("ingest started", accounts=len(infos))
