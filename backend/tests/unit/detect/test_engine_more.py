@@ -120,3 +120,10 @@ def test_targets_are_sorted_and_deduplicated() -> None:
     assert list(t.metric_targets) == sorted(
         t.metric_targets, key=lambda x: (x[1], list(Metric).index(x[0]))
     )
+
+
+def test_severity_with_missing_ratio_uses_z_only() -> None:
+    from anometrics.detect.severity import severity_for
+
+    assert severity_for(Metric.COST, Direction.SPIKE, 4.0, None) is Severity.WARNING
+    assert severity_for(Metric.COST, Direction.SPIKE, 6.0, None) is Severity.CRITICAL

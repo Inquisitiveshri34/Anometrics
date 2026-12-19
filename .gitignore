@@ -36,3 +36,7 @@ frontend/blob-report/
 
 # Frontend unit-test coverage
 frontend/coverage/
+
+# Hypothesis
+.hypothesis/
+backend/.hypothesis/
