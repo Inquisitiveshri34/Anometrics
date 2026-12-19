@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Settings page and API with change history: per-account detection settings (method, window, threshold, history, look-back, lag, minimum volumes, zero-conversion rule) and alert channels, validated on the server and in the form, one history row per changed field; the in-app channel switch is respected by notifications
 - Alert workflow, mutes, notifications and unread badge: status changes with notes and history (one by one or in bulk), campaign mutes that store alerts without notifying, in-app notifications with an unread count, and a notifications panel; `demo seed --fixture e2e` now rebuilds the demo data from scratch
 - Authentication, account scope, login UI: argon2id passwords, JWT access tokens, rotating refresh cookie with reuse detection, login lockout, `/me`, 404 for anything outside the user's accounts, `users add`/`users link` CLI, login page with silent refresh, user menu with log out, and a not-found page
 

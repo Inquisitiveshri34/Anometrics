@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { NOT_FOUND_IS_HANDLED } from '../error-interceptor';
+import { FIELD_ERRORS_ARE_HANDLED, NOT_FOUND_IS_HANDLED } from '../error-interceptor';
 import type { components, paths } from './schema';
 
 type Schemas = components['schemas'];
@@ -22,6 +22,9 @@ export type Mute = Schemas['MuteOut'];
 export type MuteDays = Schemas['MuteCreate']['days'];
 export type NotificationItem = Schemas['NotificationItem'];
 export type NotificationPage = Schemas['Page_NotificationItem_'];
+export type Settings = Schemas['SettingsOut'];
+export type SettingsRequest = Schemas['SettingsIn'];
+export type SettingsHistoryPage = Schemas['Page_SettingsHistoryItem_'];
 export type AlertQuery = NonNullable<paths['/api/v1/alerts']['get']['parameters']['query']>;
 
 /** Optional date range (YYYY-MM-DD, inclusive); omitted bounds use the API defaults. */
@@ -33,6 +36,9 @@ export interface DateRangeQuery {
 const BASE = '/api/v1';
 /** Detail pages show a not-found page themselves, so a 404 should not also toast. */
 const DETAIL_CONTEXT = new HttpContext().set(NOT_FOUND_IS_HANDLED, true);
+
+/** A form's 422 is shown next to its fields, so it should not also toast. */
+const FORM_CONTEXT = new HttpContext().set(FIELD_ERRORS_ARE_HANDLED, true);
 
 type ParamValue =
   string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
@@ -119,5 +125,22 @@ export class ApiClient {
 
   markNotificationRead(id: string): Observable<void> {
     return this.http.post<void>(`${BASE}/notifications/${id}/read`, null);
+  }
+
+  getSettings(accountId: string): Observable<Settings> {
+    return this.http.get<Settings>(`${BASE}/accounts/${accountId}/settings`);
+  }
+
+  /** A 422 is shown next to the fields, so it raises no toast of its own. */
+  putSettings(accountId: string, body: SettingsRequest): Observable<Settings> {
+    return this.http.put<Settings>(`${BASE}/accounts/${accountId}/settings`, body, {
+      context: FORM_CONTEXT,
+    });
+  }
+
+  getSettingsHistory(accountId: string, page = 1): Observable<SettingsHistoryPage> {
+    return this.http.get<SettingsHistoryPage>(`${BASE}/accounts/${accountId}/settings/history`, {
+      params: toParams({ page }),
+    });
   }
 }

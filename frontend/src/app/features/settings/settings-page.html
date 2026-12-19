@@ -1,0 +1,209 @@
+<div data-testid="settings-page">
+  <h1>
+    Settings<span class="account">{{ accountName() ? ' · ' + accountName() : '' }}</span>
+  </h1>
+
+  @if (status() === 'error') {
+    <p role="alert" class="error">Could not load the settings. Try again later.</p>
+  }
+
+  @if (form(); as f) {
+    <form novalidate (submit)="$event.preventDefault(); save()">
+      <fieldset>
+        <legend>Detection</legend>
+        <div class="field">
+          <label for="setting-method">Method</label>
+          <select
+            id="setting-method"
+            data-testid="setting-method"
+            [value]="f.method"
+            (change)="setMethod($event)"
+          >
+            <option value="zscore" [selected]="f.method === 'zscore'">
+              Z-score (mean and standard deviation)
+            </option>
+            <option value="mad" [selected]="f.method === 'mad'">
+              MAD (median, resists outliers)
+            </option>
+          </select>
+        </div>
+        @for (field of detection; track field.path) {
+          <ng-container
+            [ngTemplateOutlet]="numberField"
+            [ngTemplateOutletContext]="{ $implicit: field }"
+          />
+        }
+      </fieldset>
+
+      <fieldset>
+        <legend>Minimum volume</legend>
+        <p class="hint">Days below these amounts are not scored for the matching ratio.</p>
+        @for (field of volume; track field.path) {
+          <ng-container
+            [ngTemplateOutlet]="numberField"
+            [ngTemplateOutletContext]="{ $implicit: field }"
+          />
+        }
+      </fieldset>
+
+      <fieldset>
+        <legend>Zero-conversion rule</legend>
+        <p class="hint">
+          Flags a day with no conversions when the baseline was normally above zero.
+        </p>
+        @for (field of zero; track field.path) {
+          <ng-container
+            [ngTemplateOutlet]="numberField"
+            [ngTemplateOutletContext]="{ $implicit: field }"
+          />
+        }
+      </fieldset>
+
+      <fieldset>
+        <legend>Alert channels</legend>
+        <div class="field check">
+          <input
+            id="setting-in-app"
+            type="checkbox"
+            data-testid="setting-in-app"
+            [checked]="f.inApp"
+            (change)="setFlag('inApp', $event)"
+          />
+          <label for="setting-in-app">In-app notifications</label>
+        </div>
+        <div class="field check">
+          <input
+            id="setting-email"
+            type="checkbox"
+            data-testid="setting-email"
+            [checked]="f.email"
+            (change)="setFlag('email', $event)"
+          />
+          <label for="setting-email">Email</label>
+        </div>
+        <div class="field">
+          <label for="setting-email-min-severity">Email from severity</label>
+          <select
+            id="setting-email-min-severity"
+            data-testid="setting-email-min-severity"
+            [value]="f.emailMinSeverity"
+            (change)="setSeverity($event)"
+          >
+            @for (severity of severities; track severity) {
+              <option [value]="severity" [selected]="f.emailMinSeverity === severity">
+                {{ severity }}
+              </option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="setting-email-recipients">Email recipients (comma-separated, up to 10)</label>
+          <textarea
+            id="setting-email-recipients"
+            data-testid="setting-email-recipients"
+            rows="2"
+            [value]="f.recipients"
+            [attr.aria-invalid]="errors()['channels.email_recipients'] ? 'true' : null"
+            [attr.aria-describedby]="
+              errors()['channels.email_recipients'] ? 'err-recipients' : null
+            "
+            (input)="setRecipients($event)"
+          ></textarea>
+          @if (errors()['channels.email_recipients']; as message) {
+            <p
+              class="field-error"
+              id="err-recipients"
+              data-testid="field-error-channels.email_recipients"
+            >
+              {{ message }}
+            </p>
+          }
+        </div>
+      </fieldset>
+
+      <button type="submit" data-testid="settings-save" [disabled]="saving()">Save settings</button>
+    </form>
+  } @else if (status() === 'loading') {
+    <p>Loading settings…</p>
+  }
+
+  <section aria-labelledby="history-title">
+    <h2 id="history-title">Change history</h2>
+    @if (historyFailed()) {
+      <p role="alert" class="error">Could not load the change history.</p>
+    } @else if (history(); as page) {
+      <table data-testid="settings-history">
+        <thead>
+          <tr>
+            <th scope="col">When</th>
+            <th scope="col">Setting</th>
+            <th scope="col">Change</th>
+            <th scope="col">By</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of page.items; track $index) {
+            <tr data-testid="history-row">
+              <td class="nowrap">{{ when(row.changed_at) }}</td>
+              <td>{{ row.field }}</td>
+              <td>{{ show(row.old_value) }} → {{ show(row.new_value) }}</td>
+              <td>{{ row.changed_by ?? 'unknown' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4">No changes yet.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (lastPage() > 1) {
+        <nav class="pager" aria-label="History pages">
+          <button
+            type="button"
+            [disabled]="historyPage() <= 1"
+            (click)="goToHistoryPage(historyPage() - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ historyPage() }} of {{ lastPage() }}</span>
+          <button
+            type="button"
+            [disabled]="historyPage() >= lastPage()"
+            (click)="goToHistoryPage(historyPage() + 1)"
+          >
+            Next
+          </button>
+        </nav>
+      }
+    }
+  </section>
+</div>
+
+<ng-template #numberField let-field>
+  <div class="field">
+    <label [for]="field.testId">{{ field.label }}</label>
+    <input
+      [id]="field.testId"
+      type="number"
+      inputmode="decimal"
+      [attr.data-testid]="field.testId"
+      [attr.step]="field.step"
+      [value]="value(field.path)"
+      [attr.aria-invalid]="errors()[field.path] ? 'true' : null"
+      [attr.aria-describedby]="errors()[field.path] ? 'err-' + field.testId : null"
+      (input)="setNumber(field.path, $event)"
+    />
+    @if (field.hint) {
+      <span class="hint">{{ field.hint }}</span>
+    }
+    @if (errors()[field.path]; as message) {
+      <p
+        class="field-error"
+        [id]="'err-' + field.testId"
+        [attr.data-testid]="'field-error-' + field.path"
+      >
+        {{ message }}
+      </p>
+    }
+  </div>
+</ng-template>

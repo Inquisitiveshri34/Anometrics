@@ -34,12 +34,16 @@ export function messageFromError(error: HttpErrorResponse): string {
  */
 export const NOT_FOUND_IS_HANDLED = new HttpContextToken<boolean>(() => false);
 
+/** Set on a form submit whose 422 answer is shown next to the fields: no toast for that one. */
+export const FIELD_ERRORS_ARE_HANDLED = new HttpContextToken<boolean>(() => false);
+
 /** Sign-in problems are shown on the login page, and a 401 elsewhere redirects to it. */
 function isSilent(req: HttpRequest<unknown>, error: HttpErrorResponse): boolean {
   return (
     error.status === 401 ||
     req.url.startsWith('/api/v1/auth/') ||
-    (error.status === 404 && req.context.get(NOT_FOUND_IS_HANDLED))
+    (error.status === 404 && req.context.get(NOT_FOUND_IS_HANDLED)) ||
+    (error.status === 422 && req.context.get(FIELD_ERRORS_ARE_HANDLED))
   );
 }
 
