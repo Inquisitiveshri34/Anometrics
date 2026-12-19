@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Authentication, account scope, login UI: argon2id passwords, JWT access tokens, rotating refresh cookie with reuse detection, login lockout, `/me`, 404 for anything outside the user's accounts, `users add`/`users link` CLI, login page with silent refresh, user menu with log out, and a not-found page
+
 ## [0.1.0] — MVP
 
 Milestones M0–M4: from an empty repository to a working dashboard on synthetic data.

@@ -37,12 +37,14 @@
 | Refresh token | Opaque random 256-bit value in cookie `am_refresh`: `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. 7 days. **Rotated** on every refresh; reuse of an old token revokes the whole token family |
 | CSRF | Refresh and logout accept only the cookie **and** require header `X-Requested-With: anometrics` (blocks cross-site form posts); `SameSite=Strict` is the main defence |
 | Lockout | 5 failed logins for an email in 10 minutes → 429 for 10 minutes |
-| Public endpoints | `/auth/login`, `/auth/refresh`, `/health`, `/ready` |
+| Public endpoints | `/auth/login`, `/auth/refresh`, `/auth/logout`, `/health`, `/ready` |
 | Admin endpoints | `/admin/*` require `adm = true` |
+
+**Implementation notes (PR-17).** Passwords are hashed with argon2id. Refresh tokens are stored as SHA-256 hashes with a `family_id`; a refresh revokes the presented token and inserts its successor in the same family, and presenting a revoked token revokes the whole family (401). Logout revokes the family of the presented cookie and clears it (204, also without a cookie). `/auth/refresh` and `/auth/logout` without `X-Requested-With: anometrics` return 403 `CSRF_CHECK_FAILED`. The lockout counts failed attempts per email (known or not) in the last 10 minutes, and a successful login resets the count; attempts made while locked are not recorded, so the lock ends 10 minutes after the fifth failure. Login failures use one message, `INVALID_CREDENTIALS` ("Email or password is incorrect"), for unknown email and wrong password. The cookie is `Secure` only when `ANOMETRICS_ENV=cloud`; `JWT_SIGNING_KEY` is required there, while `local` and `ci` fall back to a fixed development key. A token whose user was deactivated is rejected with 401 even before it expires. `GET /me` returns `{id, email, is_admin, accounts: [{id, name}]}`.
 
 ## 3. Authorisation (account scope)
 
-Every request with a valid token gets a dependency-injected `Scope` = the set of account IDs linked to the user. All data endpoints filter by it. Requesting anything outside the scope returns **404 Not Found** (never 403), so other accounts' IDs are not confirmed to exist (FR-15 rule 4, NFR-04).
+Every request with a valid token gets a dependency-injected `Scope` = the set of account IDs linked to the user. All data endpoints filter by it. Requesting anything outside the scope returns **404 Not Found** (never 403), so other accounts' IDs are not confirmed to exist (FR-15 rule 4, NFR-04). The scope is read from `user_accounts` on every request (never cached in the token), so a new link applies immediately; inactive accounts are excluded. Users are created and linked with the CLI (`anometrics users add`, `users link`).
 
 ## 4. Errors
 
@@ -228,7 +230,7 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 
 **`GET /campaigns/{campaign_id}`** → `id, account_id, account_name, name, status, channel_type, first_active_date, currency_code, time_zone, open_alerts, muted_until`.
 
-**Ranges and implementation notes (PR-11).** `from`/`to` are `YYYY-MM-DD`; a bad date, `from` after `to`, or a range over 400 days is a `422 VALIDATION_FAILED` (bad query or path parameters are always `422`; `400` is only for a malformed JSON body). A missing `to` is the last complete day in the account's time zone, a missing `from` is 7 days earlier (90 for series). KPI sums are taken in SQL and ratios come from the sums; a period with no rows at all gives `value: null` / `"—"` rather than zero. `change_pct` is `null` when the previous value is `0` or `null`. `is_good` is true when the change is zero or unknown, or points the good way (more clicks, conversions and CTR; less spend and CPA). Until authentication arrives (PR-17) a temporary scope returns every active account, and the API refuses to start with `ANOMETRICS_ENV=cloud`.
+**Ranges and implementation notes (PR-11).** `from`/`to` are `YYYY-MM-DD`; a bad date, `from` after `to`, or a range over 400 days is a `422 VALIDATION_FAILED` (bad query or path parameters are always `422`; `400` is only for a malformed JSON body). A missing `to` is the last complete day in the account's time zone, a missing `from` is 7 days earlier (90 for series). KPI sums are taken in SQL and ratios come from the sums; a period with no rows at all gives `value: null` / `"—"` rather than zero. `change_pct` is `null` when the previous value is `0` or `null`. `is_good` is true when the change is zero or unknown, or points the good way (more clicks, conversions and CTR; less spend and CPA).
 
 ### 6.4 Campaign series
 

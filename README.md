@@ -16,17 +16,17 @@ Advertisers often find a budget leak or a tracking failure several days after it
 
 ## Status
 
-MVP (v0.1.0): ingest, detect, alert and browse everything in the dashboard, on synthetic data. Email notifications, login, alert workflow, settings and the Google Ads source come next.
+MVP (v0.1.0): ingest, detect, alert and browse everything in the dashboard, on synthetic data. Email notifications, alert workflow, settings and the Google Ads source come next.
 
 ## Try it locally
 
 ```bash
 make up          # PostgreSQL, API, Angular dev server, Mailpit
 make migrate     # create the database tables
-make seed-demo   # load the synthetic_mini dataset and replay it, so the dashboard has alerts
+make seed-e2e    # load the synthetic_mini dataset, replay it, and create the demo users
 ```
 
-Then open <http://localhost:4200>. The planted spike (Campaign X, 25 Jan 2026) shows on the overview, on the campaign chart and in the alert list; open it to see why it was raised.
+Then open <http://localhost:4200> and sign in as `sana@example.com` (sees both demo accounts) or `meera@example.com` (sees only Décor Store) with the password `demo-password-123` (local only). To create your own user: `docker compose exec api anometrics users add you@example.com` then `... users link you@example.com --account ACC1`. The planted spike (Campaign X, 25 Jan 2026) shows on the overview, on the campaign chart and in the alert list; open it to see why it was raised.
 
 ![An alert detail: headline, what to check, the unusual metrics and the trend chart (synthetic data)](docs/assets/mvp-alert-detail.png)
 
