@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -59,13 +61,22 @@ def finish_run(
     rows_read: int = 0,
     rows_upserted: int = 0,
     rows_filled: int = 0,
+    anomalies_created: int = 0,
+    anomalies_retracted: int = 0,
+    alerts_created: int = 0,
+    notifications_sent: int = 0,
+    notifications_failed: int = 0,
     error_code: str | None = None,
     error_message: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> None:
     session.execute(
         text(
             "UPDATE job_runs SET status = :status, finished_at = :at, rows_read = :rr, "
-            "  rows_upserted = :ru, rows_filled = :rf, error_code = :ec, error_message = :em "
+            "  rows_upserted = :ru, rows_filled = :rf, anomalies_created = :ac, "
+            "  anomalies_retracted = :ar, alerts_created = :al, notifications_sent = :ns, "
+            "  notifications_failed = :nf, error_code = :ec, error_message = :em, "
+            "  details = CAST(:details AS jsonb) "
             "WHERE id = :id"
         ),
         {
@@ -74,8 +85,14 @@ def finish_run(
             "rr": rows_read,
             "ru": rows_upserted,
             "rf": rows_filled,
+            "ac": anomalies_created,
+            "ar": anomalies_retracted,
+            "al": alerts_created,
+            "ns": notifications_sent,
+            "nf": notifications_failed,
             "ec": error_code,
             "em": error_message,
+            "details": None if details is None else json.dumps(details),
             "id": run_id,
         },
     )
