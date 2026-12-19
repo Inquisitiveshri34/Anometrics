@@ -1,0 +1,68 @@
+.chart {
+  position: relative;
+  height: 20rem;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-2) 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+.key span::before {
+  content: '';
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+.line::before {
+  border-top: 2px solid #1f5fd1;
+}
+.usual::before {
+  border-top: 2px dashed #5c6370;
+}
+.band::before {
+  height: 0.75rem;
+  background: rgba(31, 95, 209, 0.14);
+}
+.markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.markers button {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.markers button:disabled {
+  cursor: default;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 36rem;
+}
+caption {
+  padding-bottom: var(--space-2);
+  text-align: left;
+  font-weight: 600;
+}
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}

@@ -1,0 +1,24 @@
+<div class="chart" data-testid="trend-chart" role="img" [attr.aria-label]="summary()">
+  <canvas #canvas></canvas>
+</div>
+<p class="key" aria-hidden="true">
+  <span class="line">Value</span>
+  <span class="usual">Usual</span>
+  <span class="band">Normal range</span>
+</p>
+@if (markers().length) {
+  <ul class="markers" data-testid="anomaly-markers" aria-label="Unusual days">
+    @for (marker of markers(); track marker.date) {
+      <li>
+        <button
+          type="button"
+          data-testid="anomaly-marker"
+          [disabled]="!marker.alertId"
+          (click)="select(marker)"
+        >
+          {{ marker.text }}
+        </button>
+      </li>
+    }
+  </ul>
+}

@@ -13,3 +13,37 @@ export function formatCount(value: number): string {
   if (Math.abs(value - whole) < 0.05) return GROUPED.format(whole).replace('-', '−');
   return ONE_DECIMAL.format(value).replace('-', '−');
 }
+
+const DAY = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** `2026-01-25` → `25 Jan 2026` (the date is a calendar day, so no time zone shift). */
+export function formatDay(iso: string): string {
+  return DAY.format(new Date(`${iso}T00:00:00Z`));
+}
+
+const PERCENT = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+/** Formats a series value by its unit: money in the account currency, a share as a percent, else a count. */
+export function formatSeriesValue(
+  unit: 'currency' | 'count' | 'ratio',
+  currencyCode: string,
+  value: number | null,
+): string {
+  if (value === null) return '—';
+  if (unit === 'ratio') return PERCENT.format(value).replace('-', '−');
+  if (unit === 'currency') {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode }).format(
+      value,
+    );
+  }
+  return formatCount(value);
+}

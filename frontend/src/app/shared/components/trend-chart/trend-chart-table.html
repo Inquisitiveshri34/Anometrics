@@ -1,0 +1,29 @@
+<div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="caption()">
+  <table data-testid="chart-table">
+    <caption>
+      {{
+        caption()
+      }}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Value</th>
+        <th scope="col">Usual</th>
+        <th scope="col">Normal range</th>
+        <th scope="col">Unusual</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.date) {
+        <tr data-testid="chart-table-row" [attr.data-date]="row.date">
+          <th scope="row">{{ row.day }}</th>
+          <td>{{ row.value }}</td>
+          <td>{{ row.usual }}</td>
+          <td>{{ row.range }}</td>
+          <td>{{ row.unusual }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
