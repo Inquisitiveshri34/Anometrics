@@ -53,4 +53,24 @@ describe('authGuard', () => {
       '/login?next=%2Falerts%3Fseverity%3Dcritical',
     );
   });
+
+  it('still opens the shell when the server is unreachable or failing (not proof of sign-out)', async () => {
+    const network = firstValueFrom(run('/overview') as Observable<boolean>);
+    controller.expectOne('/api/v1/auth/refresh').error(new ProgressEvent('error'));
+    expect(await network).toBe(true);
+
+    const failing = firstValueFrom(run('/overview') as Observable<boolean>);
+    controller
+      .expectOne('/api/v1/auth/refresh')
+      .flush('Bad Gateway', { status: 502, statusText: 'Bad Gateway' });
+    expect(await failing).toBe(true);
+  });
+
+  it('redirects on 403 as well', async () => {
+    const result = firstValueFrom(run('/overview') as Observable<UrlTree>);
+    controller
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ code: 'CSRF_CHECK_FAILED' }, { status: 403, statusText: 'Forbidden' });
+    expect(await result).toBeInstanceOf(UrlTree);
+  });
 });

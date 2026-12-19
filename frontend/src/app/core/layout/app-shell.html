@@ -33,7 +33,7 @@
       aria-controls="user-menu-panel"
       (click)="toggleMenu()"
     >
-      {{ user()?.email }}
+      {{ user()?.email ?? 'Account' }}
     </button>
     @if (menuOpen()) {
       <div id="user-menu-panel" class="panel">
