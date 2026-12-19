@@ -27,8 +27,11 @@ services:
       DATABASE_URL_TEST: postgresql+psycopg://anometrics:anometrics@db:5432/anometrics_test
       JWT_SIGNING_KEY: dev-only-not-secret
       DEMO_PASSWORD: demo-password-123
+      MAIL_BACKEND: smtp
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
+      MAIL_FROM: alerts@anometrics.local
+      APP_BASE_URL: http://localhost:4200
     command:
       - sh
       - -c
