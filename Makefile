@@ -49,7 +49,7 @@ migrate:
 	docker compose exec -T api anometrics db upgrade
 
 seed-demo:
-	@echo "seed-demo: not available yet (added in a later PR)"
+	docker compose exec -T api anometrics demo seed --manifest ../data/manifests/synthetic_mini.yaml
 
 seed-e2e:
 	@echo "seed-e2e: not available yet (added in a later PR)"
