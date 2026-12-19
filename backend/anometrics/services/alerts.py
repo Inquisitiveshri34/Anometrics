@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -316,19 +316,10 @@ def mute_campaign(
     reason: str | None,
     *,
     user_id: uuid.UUID,
-    clock: Clock,
 ) -> mutes_repo.MuteRow:
     if metrics_repo.get_campaign_detail(session, scope, campaign_id) is None:
         raise NotFoundError("campaign")
-    now = clock.now()
-    mute = mutes_repo.create(
-        session,
-        campaign_id,
-        user_id=user_id,
-        starts_at=now,
-        ends_at=now + timedelta(days=days),
-        reason=reason,
-    )
+    mute = mutes_repo.create(session, campaign_id, user_id=user_id, days=days, reason=reason)
     session.commit()
     return mute
 
@@ -338,12 +329,10 @@ def end_mute(
     scope: Sequence[uuid.UUID],
     campaign_id: uuid.UUID,
     mute_id: uuid.UUID,
-    *,
-    clock: Clock,
 ) -> None:
     if metrics_repo.get_campaign_detail(session, scope, campaign_id) is None:
         raise NotFoundError("campaign")
-    if not mutes_repo.end(session, campaign_id, mute_id, clock.now()):
+    if not mutes_repo.end(session, campaign_id, mute_id):
         raise NotFoundError("mute")
     session.commit()
 

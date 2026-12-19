@@ -49,10 +49,9 @@ def create_mute(
     session: SessionDep,
     scope: ScopeDep,
     user: CurrentUserDep,
-    clock: ClockDep,
 ) -> MuteOut:
     mute = alerts_service.mute_campaign(
-        session, scope, campaign_id, body.days, body.reason, user_id=user.id, clock=clock
+        session, scope, campaign_id, body.days, body.reason, user_id=user.id
     )
     return MuteOut.model_validate(mute, from_attributes=True)
 
@@ -63,7 +62,6 @@ def end_mute(
     mute_id: uuid.UUID,
     session: SessionDep,
     scope: ScopeDep,
-    clock: ClockDep,
 ) -> Response:
-    alerts_service.end_mute(session, scope, campaign_id, mute_id, clock=clock)
+    alerts_service.end_mute(session, scope, campaign_id, mute_id)
     return Response(status_code=204)

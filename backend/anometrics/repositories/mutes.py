@@ -25,29 +25,31 @@ def create(
     campaign_id: uuid.UUID,
     *,
     user_id: uuid.UUID,
-    starts_at: datetime,
-    ends_at: datetime,
+    days: int,
     reason: str | None,
 ) -> MuteRow:
+    """Start a mute now. Both ends come from the database clock, which also decides when it ends,
+    so a mute can never end before it started whatever the application server's clock says."""
     row = session.execute(
         text(
             "INSERT INTO campaign_mutes (campaign_id, muted_by, starts_at, ends_at, reason) "
-            "VALUES (:c, :u, :s, :e, :r) RETURNING id, campaign_id, starts_at, ends_at, reason"
+            "VALUES (:c, :u, now(), now() + make_interval(days => :days), :r) "
+            "RETURNING id, campaign_id, starts_at, ends_at, reason"
         ),
-        {"c": campaign_id, "u": user_id, "s": starts_at, "e": ends_at, "r": reason},
+        {"c": campaign_id, "u": user_id, "days": days, "r": reason},
     ).one()
     return MuteRow(*row)
 
 
-def end(session: Session, campaign_id: uuid.UUID, mute_id: uuid.UUID, at: datetime) -> bool:
-    """End a mute now. False when no such mute belongs to the campaign."""
+def end(session: Session, campaign_id: uuid.UUID, mute_id: uuid.UUID) -> bool:
+    """End a mute now (`ends_at = now()`). False when no such mute belongs to the campaign."""
     result = session.execute(
         text(
             "UPDATE campaign_mutes "
-            "SET ends_at = GREATEST(:at, starts_at + interval '1 microsecond') "
-            "WHERE id = :id AND campaign_id = :c AND ends_at > :at"
+            "SET ends_at = GREATEST(now(), starts_at + interval '1 microsecond') "
+            "WHERE id = :id AND campaign_id = :c AND ends_at > now()"
         ),
-        {"id": mute_id, "c": campaign_id, "at": at},
+        {"id": mute_id, "c": campaign_id},
     )
     if getattr(result, "rowcount", 0):
         return True
