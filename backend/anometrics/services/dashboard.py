@@ -147,6 +147,7 @@ class CampaignView:
     time_zone: str
     open_alerts: OpenAlertsView
     muted_until: datetime | None = None
+    muted_mute_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,7 +374,7 @@ def list_campaigns(
         offset=(page - 1) * page_size,
     )
     counts = metrics_repo.open_alert_counts_by_campaign(session, [row.id for row in rows])
-    muted = mutes_repo.muted_until(session, [row.id for row in rows], clock.now())
+    muted = mutes_repo.active_by_campaign(session, [row.id for row in rows], clock.now())
     items: list[CampaignRowView] = []
     for row in rows:
         cost = row.cost_micros / 1_000_000
@@ -390,7 +391,7 @@ def list_campaigns(
                 cpa=cpa,
                 cpa_display=DASH if cpa is None else format_money(cpa, account.currency_code),
                 open_alerts=_open_alerts(counts.get(row.id)),
-                muted_until=muted.get(row.id),
+                muted_until=row_mute.ends_at if (row_mute := muted.get(row.id)) else None,
             )
         )
     return items, total
@@ -407,7 +408,9 @@ def get_campaign(
     if detail is None:
         raise NotFoundError("campaign")
     counts = metrics_repo.open_alert_counts_by_campaign(session, [detail.id])
-    muted = mutes_repo.muted_until(session, [detail.id], (clock or SystemClock()).now())
+    mute = mutes_repo.active_by_campaign(session, [detail.id], (clock or SystemClock()).now()).get(
+        detail.id
+    )
     return CampaignView(
         id=detail.id,
         account_id=detail.account_id,
@@ -419,7 +422,8 @@ def get_campaign(
         currency_code=detail.currency_code,
         time_zone=detail.time_zone,
         open_alerts=_open_alerts(counts.get(detail.id)),
-        muted_until=muted.get(detail.id),
+        muted_until=mute.ends_at if mute else None,
+        muted_mute_id=mute.id if mute else None,
     )
 
 

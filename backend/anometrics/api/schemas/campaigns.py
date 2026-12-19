@@ -36,3 +36,4 @@ class CampaignOut(BaseModel):
     time_zone: str
     open_alerts: OpenAlerts
     muted_until: datetime | None
+    muted_mute_id: uuid.UUID | None = None

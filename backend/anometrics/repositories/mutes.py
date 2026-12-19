@@ -74,18 +74,19 @@ def active_mute(session: Session, campaign_id: uuid.UUID, at: datetime) -> MuteR
     return MuteRow(*row) if row else None
 
 
-def muted_until(
+def active_by_campaign(
     session: Session, campaign_ids: Sequence[uuid.UUID], at: datetime
-) -> dict[uuid.UUID, datetime]:
-    """Latest end of the active mute of each campaign that has one."""
+) -> dict[uuid.UUID, MuteRow]:
+    """The active mute of each campaign that has one (the one that ends last)."""
     if not campaign_ids:
         return {}
     rows = session.execute(
         text(
-            "SELECT campaign_id, max(ends_at) FROM campaign_mutes "
+            "SELECT DISTINCT ON (campaign_id) id, campaign_id, starts_at, ends_at, reason "
+            "FROM campaign_mutes "
             "WHERE campaign_id = ANY(:ids) AND starts_at <= :at AND ends_at > :at "
-            "GROUP BY campaign_id"
+            "ORDER BY campaign_id, ends_at DESC"
         ),
         {"ids": list(campaign_ids), "at": at},
     ).all()
-    return {row[0]: row[1] for row in rows}
+    return {row[1]: MuteRow(*row) for row in rows}
