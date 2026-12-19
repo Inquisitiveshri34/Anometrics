@@ -274,14 +274,28 @@ describe('AlertDetailPage', () => {
     expect(series.request.params.get('metric')).toBe('clicks');
   });
 
-  it('says so when the alert cannot be loaded', async () => {
+  it("shows the not-found page when the alert does not exist or is not the user's", async () => {
     const { http, harness, settle } = await setup();
     http
       .expectOne(`/api/v1/alerts/${ID}`)
       .flush({ title: 'Not found' }, { status: 404, statusText: 'Not Found' });
     await settle();
     const root = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="not-found"]')!.textContent).toContain(
+      "We couldn't find that page",
+    );
+    expect(root.querySelector('[data-testid="alert-headline"]')).toBeNull();
+  });
+
+  it('says so when the alert cannot be loaded', async () => {
+    const { http, harness, settle } = await setup();
+    http
+      .expectOne(`/api/v1/alerts/${ID}`)
+      .flush({ title: 'Server error' }, { status: 500, statusText: 'Server Error' });
+    await settle();
+    const root = harness.routeNativeElement as HTMLElement;
     expect(root.querySelector('[role="alert"]')!.textContent).toContain('Could not load');
+    expect(root.querySelector('[data-testid="not-found"]')).toBeNull();
     expect(root.querySelector('[data-testid="alert-headline"]')).toBeNull();
   });
 });

@@ -24,6 +24,23 @@
     >
   </nav>
   <app-account-switcher />
+  <div class="user">
+    <button
+      type="button"
+      data-testid="user-menu"
+      aria-haspopup="true"
+      [attr.aria-expanded]="menuOpen()"
+      aria-controls="user-menu-panel"
+      (click)="toggleMenu()"
+    >
+      {{ user()?.email }}
+    </button>
+    @if (menuOpen()) {
+      <div id="user-menu-panel" class="panel">
+        <button type="button" data-testid="logout" (click)="logout()">Log out</button>
+      </div>
+    }
+  </div>
 </header>
 <app-toast-host />
 <main id="main-content" data-testid="main-content" tabindex="-1" #main>

@@ -7,6 +7,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -22,6 +23,7 @@ import {
 import { AccountContext } from '../../core/account-context';
 import { ApiClient, type Campaign, type Metric, type Series } from '../../core/api/api-client';
 import { EmptyState } from '../../shared/components/empty-state/empty-state';
+import { NotFound } from '../../shared/components/not-found/not-found';
 import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { TrendChartTable } from '../../shared/components/trend-chart/trend-chart-table';
 import { rangeEndingAt } from '../../shared/date-range';
@@ -32,7 +34,7 @@ const DEFAULT_METRIC: Metric = 'cost';
 const LEARNING_DAYS = 7;
 
 interface Block<T> {
-  status: 'loading' | 'ready' | 'error';
+  status: 'loading' | 'ready' | 'not-found' | 'error';
   data: T | null;
 }
 const LOADING: Block<never> = { status: 'loading', data: null };
@@ -40,14 +42,19 @@ const LOADING: Block<never> = { status: 'loading', data: null };
 function load<T>(source: Observable<T>): Observable<Block<T>> {
   return source.pipe(
     map((data): Block<T> => ({ status: 'ready', data })),
-    catchError(() => of<Block<T>>({ status: 'error', data: null })),
+    catchError((error: unknown) =>
+      of<Block<T>>({
+        status: error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error',
+        data: null,
+      }),
+    ),
     startWith<Block<T>>(LOADING),
   );
 }
 
 @Component({
   selector: 'app-campaign-page',
-  imports: [TrendChart, TrendChartTable, EmptyState],
+  imports: [TrendChart, TrendChartTable, EmptyState, NotFound],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './campaign-page.html',
   styleUrl: './campaign-page.css',
@@ -82,6 +89,7 @@ export class CampaignPage {
     { initialValue: LOADING as Block<Campaign> },
   );
   protected readonly campaign = computed(() => this.campaignBlock().data);
+  protected readonly campaignNotFound = computed(() => this.campaignBlock().status === 'not-found');
   protected readonly campaignError = computed(() => this.campaignBlock().status === 'error');
 
   /** The campaign's account, once both the campaign and the account list are known. */
@@ -117,7 +125,10 @@ export class CampaignPage {
   protected readonly seriesLoading = computed(
     () => !this.noData() && !this.campaignError() && this.seriesBlock().status === 'loading',
   );
-  protected readonly seriesError = computed(() => this.seriesBlock().status === 'error');
+  protected readonly seriesError = computed(() => {
+    const status = this.seriesBlock().status;
+    return status === 'error' || status === 'not-found';
+  });
 
   /** Shown while no point has a baseline yet. */
   protected readonly learningDays = computed<number | null>(() => {

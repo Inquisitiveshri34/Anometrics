@@ -148,3 +148,22 @@ describe('CampaignPage account context', () => {
     expect(TestBed.inject(Router).url).toContain('account=acc-1');
   });
 });
+
+describe('CampaignPage not found', () => {
+  it('shows the not-found page when the campaign is missing or belongs to another account', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'campaigns/:id', component: CampaignPage }]),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create('/campaigns/c1');
+    http.expectOne('/api/v1/campaigns/c1').flush({}, { status: 404, statusText: 'Not Found' });
+    harness.detectChanges();
+    const root = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="not-found"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="campaign-header"]')).toBeNull();
+  });
+});

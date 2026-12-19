@@ -6,6 +6,7 @@ import {
   inject,
   untracked,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -26,6 +27,7 @@ import {
   type Metric,
   type Series,
 } from '../../core/api/api-client';
+import { NotFound } from '../../shared/components/not-found/not-found';
 import { SeverityBadge } from '../../shared/components/severity-badge/severity-badge';
 import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { rangeEndingAt } from '../../shared/date-range';
@@ -41,15 +43,21 @@ const TIE_BREAK = ['cost', 'conversions', 'clicks', 'cpa', 'cpc', 'cvr', 'ctr', 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Block<T> {
-  status: 'loading' | 'ready' | 'error';
+  status: 'loading' | 'ready' | 'not-found' | 'error';
   data: T | null;
 }
 const LOADING: Block<never> = { status: 'loading', data: null };
 
+function isNotFound(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 404;
+}
+
 function load<T>(source: Observable<T>): Observable<Block<T>> {
   return source.pipe(
     map((data): Block<T> => ({ status: 'ready', data })),
-    catchError(() => of<Block<T>>({ status: 'error', data: null })),
+    catchError((error: unknown) =>
+      of<Block<T>>({ status: isNotFound(error) ? 'not-found' : 'error', data: null }),
+    ),
     startWith<Block<T>>(LOADING),
   );
 }
@@ -114,7 +122,7 @@ export interface EventRow {
 
 @Component({
   selector: 'app-alert-detail-page',
-  imports: [SeverityBadge, TrendChart, RouterLink],
+  imports: [NotFound, SeverityBadge, TrendChart, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './alert-detail-page.html',
   styleUrl: './alert-detail-page.css',
@@ -138,6 +146,7 @@ export class AlertDetailPage {
     { initialValue: LOADING as Block<AlertDetail> },
   );
   protected readonly alert = computed(() => this.block().data);
+  protected readonly notFound = computed(() => this.block().status === 'not-found');
   protected readonly failed = computed(() => this.block().status === 'error');
 
   /** Only needed for the currency of money amounts. */

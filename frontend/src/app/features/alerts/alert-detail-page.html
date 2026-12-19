@@ -1,4 +1,6 @@
-@if (failed()) {
+@if (notFound()) {
+  <app-not-found />
+} @else if (failed()) {
   <p role="alert" class="error">Could not load this alert. It may not exist, or try again later.</p>
   <p><a routerLink="/alerts">Back to all alerts</a></p>
 } @else {
