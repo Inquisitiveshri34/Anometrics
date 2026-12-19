@@ -1,0 +1,95 @@
+# Small synthetic dataset used by CI regression tests and the E2E seed.
+schema_version: 1
+dataset_id: synthetic_mini
+title: Synthetic mini (CI regression and E2E seed)
+description: 2 accounts x 3 campaigns x 45 days with 4 strong planted anomalies.
+source: synthetic
+licence:
+  name: generated
+  url: null
+  allows_redistribution: true
+  notes: Created by `anometrics data generate`
+file:
+  path: ../raw/synthetic_mini.csv
+  format: csv
+  delimiter: ","
+  encoding: utf-8
+  header: true
+checksum_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+date_range:
+  start: 2026-01-01
+  end: 2026-02-14
+timezone: Asia/Kolkata
+currency: INR
+money_unit: units
+column_map:
+  metric_date: date
+  account_external_id: account
+  campaign_external_id: campaign
+  campaign_name: campaign_name
+  campaign_status: campaign_status
+  impressions: impr
+  clicks: clicks
+  cost: spend
+  conversions: conv
+  conversion_value: revenue
+accounts:
+  - code: ACC1
+    name: Décor Store
+  - code: ACC2
+    name: Client B Fitness
+generator:
+  seed: 7
+  days: 45
+  weekday_multipliers: [1.0, 1.02, 1.03, 1.0, 0.97, 0.85, 0.80]
+  lag_profile: [0.70, 0.20, 0.07, 0.03]
+  profiles:
+    search_large:
+      base_impressions: 20000
+      trend_pct_per_30d: 2
+      noise_cv: 0.06
+      base_ctr: 0.03
+      base_cpc: 9.5
+      cpc_noise_sd: 0.05
+      base_cvr: 0.03
+      avg_order_value: 1800
+      daily_budget: 8000
+    search_mid:
+      base_impressions: 12000
+      trend_pct_per_30d: 0
+      noise_cv: 0.08
+      base_ctr: 0.035
+      base_cpc: 8.0
+      cpc_noise_sd: 0.06
+      base_cvr: 0.03
+      avg_order_value: 1500
+      daily_budget: 5000
+  accounts:
+    - code: ACC1
+      name: Décor Store
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C1, name: Campaign X, profile: search_large}
+        - {code: C2, name: Search - Brand, profile: search_large}
+        - {code: C5, name: Search - Generic, profile: search_mid}
+    - code: ACC2
+      name: Client B Fitness
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C3, name: Search - Memberships, profile: search_large}
+        - {code: C4, name: Search - Trials, profile: search_large}
+        - {code: C6, name: Search - Classes, profile: search_mid}
+injected_anomalies:
+  - {id: M01, account: ACC1, campaign: C1, type: budget_spike, start: 2026-01-25,
+     params: {factor: 3.5}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Budget typo}
+  - {id: M02, account: ACC1, campaign: C2, type: zero_out, start: 2026-01-30, duration_days: 2,
+     expected_metrics: [conversions], expected_severity: critical, note: Tag removed in a site deploy}
+  - {id: M03, account: ACC2, campaign: C3, type: cpc_spike, start: 2026-02-04,
+     params: {factor: 2.5}, expected_metrics: [cpc, cost], note: Bid change}
+  - {id: M04, account: ACC2, campaign: C4, type: delivery_stop, start: 2026-02-09,
+     params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Campaign stopped delivering}
+labels_file: ../labels/synthetic_mini.labels.csv
