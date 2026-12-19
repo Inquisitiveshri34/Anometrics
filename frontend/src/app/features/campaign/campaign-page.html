@@ -1,0 +1,62 @@
+@if (campaignError()) {
+  <p role="alert" class="error">Could not load this campaign. Try again later.</p>
+} @else {
+  <header class="head" data-testid="campaign-header">
+    <h1>{{ campaign()?.name ?? 'Campaign' }}</h1>
+    @if (campaign(); as c) {
+      <p class="account">{{ c.account_name }}</p>
+    }
+  </header>
+
+  <div class="controls">
+    <div class="field">
+      <label for="metric-select">Metric</label>
+      <select id="metric-select" data-testid="metric-select" (change)="chooseMetric($event)">
+        @for (option of metrics; track option.value) {
+          <option [value]="option.value" [selected]="option.value === metric()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </div>
+    <button
+      type="button"
+      data-testid="chart-table-toggle"
+      [attr.aria-pressed]="showTable()"
+      (click)="toggleTable()"
+    >
+      {{ showTable() ? 'Show as chart' : 'Show as table' }}
+    </button>
+  </div>
+
+  @if (noData()) {
+    <app-empty-state
+      title="No data yet"
+      message="This campaign's account has no metrics yet. They will appear after the first import."
+    />
+  } @else {
+    @if (seriesError()) {
+      <p role="alert" class="error">Could not load the chart data. Try again later.</p>
+    }
+    @if (learningDays() !== null) {
+      <p class="learning" data-testid="learning-state">
+        Learning normal range — {{ learningDays() }} of {{ learningDaysTotal }} days
+      </p>
+    }
+    @if (series(); as s) {
+      @if (showTable()) {
+        <app-trend-chart-table [series]="s" [caption]="title()" />
+      } @else {
+        <app-trend-chart
+          [series]="s"
+          [range]="range()"
+          [title]="title()"
+          [metricLabel]="metricLabel()"
+          (anomalySelected)="openAlert($event)"
+        />
+      }
+    } @else if (seriesLoading()) {
+      <div class="skeleton" aria-hidden="true"></div>
+    }
+  }
+}
