@@ -51,7 +51,7 @@
 | OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
 | OD6 | Severity of conversion-ratio metrics (cpa, cvr) at low conversion counts | Detection | **Open** — decide in PR-25 (M8) |
-| OD7 | Synthetic `conversion_value` has no lag snapshots (only `conv_revealed_d0..d3` for conversions), so value and conversions disagree on recent days; decide whether the generator should lag value too | Evaluation | **Open** — note only, not scheduled |
+| OD7 | Synthetic `conversion_value` has no lag snapshots (only `conv_revealed_d0..d3` for conversions), so value and conversions disagree on recent days; decide whether the generator should lag value too (related, not open: the `d2`/`d3` effect on stored conversions is recorded under D5) | Evaluation | **Open** — note only, not scheduled |
 
 ---
 
@@ -86,6 +86,7 @@
 - **Options:** pull yesterday only; pull a lookback window; pull everything daily.
 - **Decision:** re-fetch the last 3 days each run (configurable 1–14).
 - **Consequences:** + corrections flow in; + backfill uses the same code. − 3× rows fetched (trivial at this scale); requires revision tracking and re-scoring (FR-05, FR-07 rule 6).
+- **Consequence of the window length (synthetic replay):** with `lag_profile: [0.70, 0.20, 0.07, 0.03]` the CSV reveals a day's final value at `d3`, i.e. four days after the date, but the 3-day lookback only covers lags 0–2. Ingest therefore last sees a day at its `d2` snapshot, so stored conversions for settled days are about 97% of the final value (`d3` is the 3% tail); this is by design, not a defect. Detection is unaffected because every settled day sits at the same share (uniform scaling, so baseline and target are compared like with like). Dashboards show conversions as the platform reported them within the lookback. Conversion value has no lag snapshots and stays final (see OD7).
 
 ### D6 — Idempotent upserts on natural keys
 - **Decision:** `INSERT … ON CONFLICT … DO UPDATE … WHERE … IS DISTINCT FROM …` on `(campaign_id, metric_date)`; similar keys for anomalies, alerts and notifications.
