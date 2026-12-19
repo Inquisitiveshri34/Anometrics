@@ -5,6 +5,7 @@ import {
   inject,
   input,
   linkedSignal,
+  type OnInit,
   output,
   signal,
 } from '@angular/core';
@@ -26,7 +27,7 @@ interface ActiveMute {
   templateUrl: './mute-dialog.html',
   styleUrl: './mute-dialog.css',
 })
-export class MuteDialog {
+export class MuteDialog implements OnInit {
   private readonly api = inject(ApiClient);
   private readonly toasts = inject(ToastService);
 
@@ -34,6 +35,8 @@ export class MuteDialog {
   /** The campaign's active mute, if any (null when it is not muted). */
   readonly mutedUntil = input<string | null>(null);
   readonly muteId = input<string | null>(null);
+  /** Open the dialog as soon as the component appears, unless the campaign is already muted. */
+  readonly openOnStart = input(false);
   /** Emitted after a mute starts or ends, so the page can refresh what it shows. */
   readonly changed = output<void>();
 
@@ -53,6 +56,10 @@ export class MuteDialog {
     const mute = this.active();
     return mute ? `Muted until ${formatDate(mute.until)}` : null;
   });
+
+  ngOnInit(): void {
+    if (this.openOnStart() && !this.active()) this.openDialog();
+  }
 
   protected openDialog(): void {
     this.reason.set('');

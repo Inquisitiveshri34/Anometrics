@@ -28,6 +28,7 @@ import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { TrendChartTable } from '../../shared/components/trend-chart/trend-chart-table';
 import { rangeEndingAt } from '../../shared/date-range';
 import { formatDate } from '../../shared/format';
+import { MuteDialog } from '../alerts/mute-dialog';
 import { METRICS, RANGE_DAYS } from '../../shared/metrics';
 
 const DEFAULT_METRIC: Metric = 'cost';
@@ -55,7 +56,7 @@ function load<T>(source: Observable<T>): Observable<Block<T>> {
 
 @Component({
   selector: 'app-campaign-page',
-  imports: [TrendChart, TrendChartTable, EmptyState, NotFound],
+  imports: [TrendChart, TrendChartTable, EmptyState, NotFound, MuteDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './campaign-page.html',
   styleUrl: './campaign-page.css',
@@ -149,10 +150,26 @@ export class CampaignPage {
     () => `${this.metricLabel()} for ${this.campaign()?.name ?? ''}`,
   );
 
+  /**
+   * True when the page was opened with `?mute=1` (the link in alert emails): the page then shows
+   * the mute controls, and the dialog opens by itself if the campaign is not muted yet.
+   */
+  protected readonly muteFlow = signal(false);
+
   /** Campaign ids whose account the header switcher has been aligned with. */
   private syncedFor: string | null = null;
 
   constructor() {
+    if (this.route.snapshot.queryParamMap.get('mute') === '1') {
+      this.muteFlow.set(true);
+      // The flag has done its job; keep it out of the address bar (and out of the history).
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { mute: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
     // A campaign belongs to one account: show that account in the switcher and the URL, once per
     // campaign, so the user can still switch accounts afterwards.
     effect(() => {

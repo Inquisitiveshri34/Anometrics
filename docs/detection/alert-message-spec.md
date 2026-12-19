@@ -245,7 +245,7 @@ Shows the full anatomy (§3), all anomalies in a table (metric, direction, obser
 | Persistent change | `n` counts the days in a row **including the alert day**; the suffix appears once the same metric and direction were also flagged on the 2 days before (n ≥ 3). |
 | Zero observed value | Volume headlines say "fell to zero" (not "₹0"); the change reads "100% below". |
 | Metrics without a row in §7 | A warning or critical change the table does not list (for example a click-through-rate spike) gets: "Check recent changes to budgets, bids, targeting and ads, and compare the other changes listed in this alert." Info alerts always get the "No action needed" line. |
-| Links in emails | Campaign chart: `/campaigns/{id}?metric={headline metric}`; mute: `/campaigns/{id}?mute=1` (the campaign page does not act on `mute=1` yet; the mute dialog is on the alert page). |
+| Links in emails | Campaign chart: `/campaigns/{id}?metric={headline metric}`; mute: `/campaigns/{id}?mute=1` (the campaign page opens the mute dialog for an unmuted campaign, or shows "Muted until …" with Change mute / End mute, and then removes `mute=1` from the URL). |
 | Retracted alerts | No email (as specified); the in-app retraction text is not part of PR-20. |
 
 ## 11. Change control
