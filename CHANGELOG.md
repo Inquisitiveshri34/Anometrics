@@ -16,3 +16,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Synthetic data generator with anomaly injection and labels
 - Pure detection core: baseline selection and scoring
 - Detection rules: volume, severity, zero-conversion, retractions
+- Detect job, grouped alerts, in-app notifications, pipeline and demo seed

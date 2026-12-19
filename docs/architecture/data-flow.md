@@ -85,6 +85,7 @@ Steps 1–4 are **ingest**, 5–6 are **detect**, 7 is **notify**, 8 is the **re
 | **Input** | Per campaign: dirty dates + the standard target dates (`yesterday` for volume metrics and the zero-conversion rule; `today − conversion_lag − 1` for conversion metrics); history from `v_campaign_daily`; existing anomalies (to exclude from baselines); account settings |
 | **Action** | Call the **pure** `detect.score_campaign(series, settings, target_dates, flagged_days)` for each campaign. It selects the baseline window, computes baseline and spread, z-score, ratio, applies minimum-volume and minimum-history rules, the zero-conversion rule, and severity. See [detection-method](../detection/detection-method.md). |
 | **Output** | `ScoreResult` list: anomalies, skipped metrics with reasons, and anomalies that should be **retracted** (a revised day no longer meets the rule) |
+| **Implemented by** | `jobs/detect.py` (`DetectJob`): per account under the advisory lock `detect:<account_id>`, one `detect` run record per account (child of the pipeline run); `run_date` = `--as-of` or the account's local today. Series come from `repositories/anomalies.py` (`load_series`, `load_active_flagged`) for `[run_date − 2·W − 7, run_date − 1]`, reaching back 2·W before the oldest target when a revised day is older; settings via `repositories/settings.py`. Each campaign runs in its own savepoint, so one failing campaign is counted in the run details and the others continue. |
 | **Failure** | Exceptions are bugs, not data issues → campaign recorded as `failed` in run summary; other campaigns continue |
 
 ### Step 6 — Record
@@ -93,6 +94,7 @@ Steps 1–4 are **ingest**, 5–6 are **detect**, 7 is **notify**, 8 is the **re
 | **Input** | Score results |
 | **Action** | 1) Upsert `anomalies` on `(campaign_id, metric_date, metric)`. 2) Mark retracted anomalies `status = retracted`. 3) Upsert one `alerts` row per `(campaign_id, metric_date)` grouping its active anomalies; severity = max; headline anomaly = most severe (FR-19). 4) If an alert's last active anomaly is retracted, set alert `status = retracted`. 5) Decide which alerts need a **notification**: new alerts, and alerts whose severity increased. Skip if the campaign is muted (FR-21). |
 | **Output** | `anomalies`, `alerts` rows; list of `alert_id`s to notify |
+| **Implemented by** | `repositories/anomalies.py` (`upsert_anomaly`, `retract`) and `repositories/alerts.py` (`sync_alert`): events `created`, `anomaly_added`, `severity_increased`, `retracted` (and `status_changed` when a retracted alert reopens). Grouping rules live in the pure `alerts/grouping.py` (headline choice, `should_notify`); the minimal headline in `alerts/templates/headlines.py` (PR-20 replaces it). A muted campaign gets `is_muted = true` alerts and no notification. Re-running with unchanged data writes nothing. |
 | **Failure** | Per-campaign transaction; rollback and record on error |
 
 ### Step 7 — Notify
@@ -101,6 +103,7 @@ Steps 1–4 are **ingest**, 5–6 are **detect**, 7 is **notify**, 8 is the **re
 | **Input** | Alerts to notify; account channel settings; linked users; recipients |
 | **Action** | Render messages with the pure template module. Create **in-app** `notifications` (one per linked user). If email is on and severity ≥ warning, create an **email** notification and send via the mailer with up to 3 retries (2 s, 4 s, 8 s). |
 | **Output** | `notifications` rows with `status = sent` or `failed`; `job_runs` final status: `succeeded`, `partial` or `failed` |
+| **Implemented by** | `jobs/notify.py` (`NotifyJob`) with `repositories/notifications.py`: in-app only until PR-20; one `sent` notification per linked user per alert and severity (the unique key makes a re-run a no-op). `jobs/pipeline.py` (`PipelineJob`) runs ingest → detect → notify under one parent `pipeline` run; detect only scores accounts whose ingest succeeded. |
 | **Failure** | Email failure never blocks in-app notifications; final failures are visible in the UI and counted in the run summary |
 
 ### Step 8 — Display (read path)
