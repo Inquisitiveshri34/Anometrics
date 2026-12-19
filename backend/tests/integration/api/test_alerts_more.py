@@ -141,3 +141,47 @@ def test_mask_email():
     assert mask_email("meera@example.com") == "m***@example.com"
     assert mask_email("x@y.org") == "x***@y.org"
     assert mask_email("not-an-email") == "***"
+
+
+def test_detail_sorts_anomalies_by_status_severity_then_metric_order(seeded, sql):
+    """Issue #18: active first, critical → warning → info, then cost, conversions, clicks, ..."""
+    alert = next(i for i in _all(seeded) if i["anomaly_count"] >= 1)
+    source = sql("SELECT id FROM anomalies WHERE alert_id = :a LIMIT 1", a=alert["id"])[0]["id"]
+    # The seeded row becomes the last one expected (retracted, info), freeing its metric.
+    sql(
+        "UPDATE anomalies SET metric = 'cvr', severity = 'info', status = 'retracted' "
+        "WHERE id = :src",
+        src=source,
+    )
+    variants = [  # inserted in a scrambled order on purpose
+        ("clicks", "critical", "active"),
+        ("conversions", "info", "active"),
+        ("ctr", "critical", "retracted"),
+        ("impressions", "critical", "active"),
+        ("cpa", "warning", "active"),
+        ("cost", "critical", "active"),
+    ]
+    for metric, severity, status in variants:
+        sql(
+            "INSERT INTO anomalies (campaign_id, metric_date, metric, direction, rule, method, "
+            "  observed, baseline, spread, spread_effective, z_score, ratio, threshold, "
+            "  window_start, window_end, baseline_days, severity, status, alert_id) "
+            "SELECT campaign_id, metric_date, :m, direction, rule, method, observed, baseline, "
+            "  spread, spread_effective, z_score, ratio, threshold, window_start, window_end, "
+            "  baseline_days, :s, :st, alert_id FROM anomalies WHERE id = :src",
+            m=metric,
+            s=severity,
+            st=status,
+            src=source,
+        )
+
+    anomalies = seeded.get(f"/alerts/{alert['id']}").json()["anomalies"]
+    assert [(a["metric"], a["severity"], a["status"]) for a in anomalies] == [
+        ("cost", "critical", "active"),
+        ("clicks", "critical", "active"),
+        ("impressions", "critical", "active"),
+        ("cpa", "warning", "active"),
+        ("conversions", "info", "active"),
+        ("ctr", "critical", "retracted"),
+        ("cvr", "info", "retracted"),
+    ]

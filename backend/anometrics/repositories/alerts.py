@@ -401,14 +401,18 @@ def get_alert(session: Session, scope: Sequence[uuid.UUID], alert_id: uuid.UUID)
 
 
 def load_anomalies(session: Session, alert_id: uuid.UUID) -> list[AnomalyRow]:
-    """Active anomalies first, then retracted ones; each group in metric order."""
+    """Active anomalies first, then retracted ones; each by severity, then spec metric order."""
     rows = session.execute(
         text(
             "SELECT metric, direction, rule, method, observed, baseline, spread, spread_effective, "
             "  z_score, ratio, threshold, window_start, window_end, baseline_days, severity, "
             "  status "
             "FROM anomalies WHERE alert_id = :id "
-            "ORDER BY (status = 'active') DESC, metric"
+            "ORDER BY (status = 'active') DESC, "
+            "  CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, "
+            "  CASE metric WHEN 'cost' THEN 0 WHEN 'conversions' THEN 1 WHEN 'clicks' THEN 2 "
+            "    WHEN 'impressions' THEN 3 WHEN 'ctr' THEN 4 WHEN 'cpc' THEN 5 WHEN 'cvr' THEN 6 "
+            "    WHEN 'cpa' THEN 7 ELSE 8 END"
         ),
         {"id": alert_id},
     ).all()
