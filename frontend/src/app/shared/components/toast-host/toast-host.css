@@ -1,15 +1,21 @@
-.toasts {
-  position: fixed;
-  right: var(--space-4);
-  top: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-width: 24rem;
+/* In normal flow right under the header: never covers a header control or the content. */
+:host {
+  display: block;
+  position: sticky;
+  top: 0;
   z-index: 10;
 }
 
+.toasts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
 .toast {
+  box-sizing: border-box;
+  max-width: min(100%, 24rem);
+  margin-top: var(--space-2);
   display: flex;
   align-items: center;
   justify-content: space-between;

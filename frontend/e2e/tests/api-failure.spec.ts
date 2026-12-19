@@ -70,3 +70,35 @@ test('an error toast stays visible for at least eight seconds unless dismissed',
   await toast.getByRole('button', { name: 'Dismiss' }).click();
   await expect(toast).toHaveCount(0);
 });
+
+for (const viewport of [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'mobile', width: 375, height: 667 },
+]) {
+  test(`the error toast covers neither the header nor the content (${viewport.name})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.route('**/api/v1/**', (route) => route.abort('failed'));
+    await page.goto('/overview');
+    const toast = page.getByTestId('toast');
+    await expect(toast).toBeVisible();
+
+    const box = async (id: string) => {
+      const b = await page.getByTestId(id).boundingBox();
+      if (!b) throw new Error(`${id} has no box`);
+      return b;
+    };
+    const t = await box('toast');
+    const header = await page.locator('header').boundingBox();
+    const main = await box('main-content');
+    if (!header) throw new Error('no header box');
+
+    expect(t.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(t.y + t.height).toBeLessThanOrEqual(main.y + 0.5);
+    expect(t.x + t.width).toBeLessThanOrEqual(viewport.width);
+    // The switcher is still clickable (not covered).
+    await expect(page.getByTestId('account-switcher')).toBeVisible();
+    await expect(page.getByTestId('nav-alerts')).toBeVisible();
+  });
+}
