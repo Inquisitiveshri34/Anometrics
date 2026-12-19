@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     anometrics_env: Literal["local", "ci", "cloud"] = "local"
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://anometrics:anometrics@localhost:5432/anometrics"
+    app_base_url: str = "http://localhost:4200"
     database_url_test: str = (
         "postgresql+psycopg://anometrics:anometrics@localhost:5432/anometrics_test"
     )
