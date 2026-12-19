@@ -1,0 +1,118 @@
+@if (failed()) {
+  <p role="alert" class="error">Could not load this alert. It may not exist, or try again later.</p>
+  <p><a routerLink="/alerts">Back to all alerts</a></p>
+} @else {
+  <p class="back"><a routerLink="/alerts">← All alerts</a></p>
+  @if (alert(); as a) {
+    <header class="head">
+      <h1 data-testid="alert-headline">{{ a.headline }}</h1>
+      <p class="meta">
+        <span data-testid="alert-severity"><app-severity-badge [severity]="a.severity" /></span>
+        <span data-testid="alert-status">{{ statusLabel(a.status) }}</span>
+        <span>{{ formatDay(a.metric_date) }}</span>
+        <span>{{ a.account.name }}</span>
+        <a [routerLink]="['/campaigns', a.campaign.id]">{{ a.campaign.name }}</a>
+      </p>
+    </header>
+
+    <section aria-labelledby="what-to-check-title">
+      <h2 id="what-to-check-title">What to check</h2>
+      <p data-testid="alert-what-to-check">{{ a.what_to_check }}</p>
+    </section>
+
+    <section aria-labelledby="anomalies-title">
+      <h2 id="anomalies-title">What was unusual</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="Unusual metrics">
+        <table data-testid="alert-anomalies">
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th scope="col">Direction</th>
+              <th scope="col" class="num">Observed</th>
+              <th scope="col" class="num">Usual</th>
+              <th scope="col" class="num">Spread</th>
+              <th scope="col" class="num">Change</th>
+              <th scope="col" class="num">Z-score</th>
+              <th scope="col">Compared with</th>
+              <th scope="col" class="num">Baseline days</th>
+              <th scope="col">Method</th>
+              <th scope="col">Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of anomalies(); track row.metric) {
+              <tr
+                data-testid="alert-anomaly-row"
+                [attr.data-metric]="row.metric"
+                [class.retracted]="row.retracted"
+              >
+                <th scope="row">
+                  {{ row.metricLabel }}
+                  @if (row.retracted) {
+                    <span class="note">(retracted)</span>
+                  }
+                </th>
+                <td>{{ row.direction }}</td>
+                <td class="num">{{ row.observed }}</td>
+                <td class="num">{{ row.usual }}</td>
+                <td class="num">
+                  <span [attr.title]="row.rawSpread ? 'Raw spread: ' + row.rawSpread : null">{{
+                    row.spread
+                  }}</span>
+                </td>
+                <td class="num">{{ row.change }}</td>
+                <td class="num">{{ row.zScore }}</td>
+                <td>{{ row.window }}</td>
+                <td class="num">{{ row.baselineDays }}</td>
+                <td>{{ row.method }}</td>
+                <td><app-severity-badge [severity]="row.severity" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="chart-title">
+      <h2 id="chart-title">{{ chartTitle() }}</h2>
+      <div data-testid="alert-chart">
+        @if (seriesError()) {
+          <p role="alert" class="error">Could not load the chart data. Try again later.</p>
+        } @else if (series(); as s) {
+          <app-trend-chart
+            [series]="s"
+            [range]="range()"
+            [title]="chartTitle()"
+            [metricLabel]="chartLabel()"
+            (anomalySelected)="openAlert($event)"
+          />
+        } @else {
+          <div class="skeleton" aria-hidden="true"></div>
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="events-title">
+      <h2 id="events-title">History</h2>
+      <ol class="events" data-testid="alert-events">
+        @for (event of events(); track $index) {
+          <li>
+            <strong>{{ event.label }}</strong>
+            <time [attr.datetime]="event.datetime">{{ event.at }}</time>
+            @if (event.user) {
+              <span>by {{ event.user }}</span>
+            }
+            @if (event.transition) {
+              <span>({{ event.transition }})</span>
+            }
+            @if (event.note) {
+              <span class="note">“{{ event.note }}”</span>
+            }
+          </li>
+        }
+      </ol>
+    </section>
+  } @else {
+    <div class="skeleton" aria-hidden="true"></div>
+  }
+}

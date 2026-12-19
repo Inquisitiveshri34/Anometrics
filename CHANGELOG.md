@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] — MVP
+
+Milestones M0–M4: from an empty repository to a working dashboard on synthetic data.
+
 ### Added
 
 - Repository scaffold
@@ -22,3 +26,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Angular shell, typed API client, Playwright setup
 - Overview page: KPI cards, sortable campaign table and latest alerts
 - Campaign page with trend chart, baseline band and table view
+- Alert list with URL-backed filters, sort and paging across accounts; alert detail with anomalies, chart and history; chart markers open the detail

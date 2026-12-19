@@ -25,19 +25,9 @@ import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { TrendChartTable } from '../../shared/components/trend-chart/trend-chart-table';
 import { rangeEndingAt } from '../../shared/date-range';
+import { METRICS, RANGE_DAYS } from '../../shared/metrics';
 
-export const METRICS: readonly { value: Metric; label: string }[] = [
-  { value: 'cost', label: 'Spend' },
-  { value: 'clicks', label: 'Clicks' },
-  { value: 'impressions', label: 'Impressions' },
-  { value: 'ctr', label: 'Click-through rate' },
-  { value: 'cpc', label: 'Cost per click' },
-  { value: 'conversions', label: 'Conversions' },
-  { value: 'cvr', label: 'Conversion rate' },
-  { value: 'cpa', label: 'Cost per conversion' },
-];
 const DEFAULT_METRIC: Metric = 'cost';
-export const RANGE_DAYS = 60;
 /** Days of history a campaign needs before a normal range can be drawn. */
 const LEARNING_DAYS = 7;
 
