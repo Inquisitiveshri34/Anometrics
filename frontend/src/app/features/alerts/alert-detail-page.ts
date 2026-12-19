@@ -21,6 +21,9 @@ import { statusLabel } from './alert-filters';
 
 /** Days shown after the alert day, so the chart shows what happened next. */
 const DAYS_AFTER = 7;
+const SEVERITY_RANK = ['critical', 'warning', 'info'];
+/** Alert message spec: ties between equally severe anomalies are broken in this order. */
+const TIE_BREAK = ['cost', 'conversions', 'clicks', 'cpa', 'cpc', 'cvr', 'ctr', 'impressions'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Block<T> {
@@ -65,6 +68,11 @@ function change(ratio: number | null): string {
   const percent = Math.round((ratio - 1) * 100);
   const sign = percent > 0 ? '+' : percent < 0 ? '−' : '';
   return `${Number(ratio.toFixed(2))}× (${sign}${Math.abs(percent)}%)`;
+}
+
+function transition(from: string | null, to: string | null): string | null {
+  if (!from && !to) return null;
+  return from ? `${from} → ${to ?? '—'}` : (to ?? null);
 }
 
 export interface AnomalyRow {
@@ -141,16 +149,24 @@ export class AlertDetailPage {
       at: DATE_TIME.format(new Date(e.at)) + ' UTC',
       datetime: e.at,
       user: e.user,
-      transition:
-        e.from_value || e.to_value ? `${e.from_value ?? '—'} → ${e.to_value ?? '—'}` : null,
+      transition: transition(e.from_value, e.to_value),
       note: e.note,
     })),
   );
 
-  /** The metric of the first anomaly (active ones are listed first). */
+  /** The headline anomaly's metric: the most severe active anomaly, ties by the spec's metric order. */
   private readonly headlineMetric = computed<Metric | null>(() => {
-    const metric = this.alert()?.anomalies[0]?.metric;
-    return METRICS.find((m) => m.value === metric)?.value ?? null;
+    const active = (this.alert()?.anomalies ?? []).filter((a) => a.status === 'active');
+    const rank = (a: { severity: string; metric: string }) => [
+      SEVERITY_RANK.indexOf(a.severity),
+      TIE_BREAK.indexOf(a.metric),
+    ];
+    const [best] = [...active].sort((a, b) => {
+      const [sa, ma] = rank(a);
+      const [sb, mb] = rank(b);
+      return sa - sb || ma - mb;
+    });
+    return METRICS.find((m) => m.value === best?.metric)?.value ?? null;
   });
   protected readonly chartLabel = computed(() => metricLabel(this.headlineMetric() ?? ''));
   protected readonly chartTitle = computed(

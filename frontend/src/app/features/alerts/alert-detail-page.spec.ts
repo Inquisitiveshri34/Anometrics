@@ -189,6 +189,7 @@ describe('AlertDetailPage', () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toContain('Created');
     expect(items[0]).toContain('26 Jan 2026, 01:05 UTC');
+    expect(items[0]).toContain('(critical)');
     expect(items[1]).toContain('Status changed');
     expect(items[1]).toContain('m***@example.com');
     expect(items[1]).toContain('open → acknowledged');
@@ -203,6 +204,28 @@ describe('AlertDetailPage', () => {
     await settle();
     const chart = el(harness.routeNativeElement as HTMLElement, 'alert-chart');
     expect(chart.querySelector('[data-testid="trend-chart"]')).not.toBeNull();
+  });
+
+  it('charts the most severe active anomaly, breaking ties by the spec order', async () => {
+    const { http, settle } = await setup();
+    const other = (metric: string, severity: string, status = 'active') => ({
+      ...DETAIL.anomalies[0],
+      metric,
+      severity,
+      status,
+    });
+    http.expectOne(`/api/v1/alerts/${ID}`).flush({
+      ...DETAIL,
+      anomalies: [
+        other('impressions', 'critical'),
+        other('clicks', 'critical'),
+        other('cost', 'warning'),
+        other('cpa', 'critical', 'retracted'),
+      ],
+    });
+    await settle();
+    const series = http.expectOne((r) => r.url === '/api/v1/campaigns/c1/series');
+    expect(series.request.params.get('metric')).toBe('clicks');
   });
 
   it('says so when the alert cannot be loaded', async () => {
