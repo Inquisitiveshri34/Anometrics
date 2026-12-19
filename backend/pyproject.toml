@@ -56,7 +56,7 @@ exclude = ["tests/conftest.py", "tests/acceptance/*", "tests/helpers/db.py", "te
 select = ["E", "F", "I", "B", "UP", "SIM", "N"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/acceptance/*" = ["UP017", "E501", "SIM300"]
+"tests/acceptance/*" = ["UP017", "E501", "SIM300", "I001"]
 "tests/conftest.py" = ["I001"]
 "tests/helpers/db.py" = ["SIM105"]
 "tests/helpers/datasets.py" = ["E501", "I001", "UP017"]
