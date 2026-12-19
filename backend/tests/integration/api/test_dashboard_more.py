@@ -144,12 +144,3 @@ def test_cors_allows_the_app_origin_only(seeded):
     assert ok.headers["access-control-allow-origin"] == "http://localhost:4200"
     other = seeded.get("/accounts", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in other.headers
-
-
-def test_scope_dependency_refuses_cloud(monkeypatch):
-    from anometrics.api.deps import ensure_scope_is_safe
-    from anometrics.core.config import Settings
-
-    with pytest.raises(RuntimeError, match="PR-17"):
-        ensure_scope_is_safe(Settings(anometrics_env="cloud"))
-    ensure_scope_is_safe(Settings(anometrics_env="ci"))

@@ -184,11 +184,6 @@ _ACCOUNT_COLUMNS = (
 )
 
 
-def all_account_ids(session: Session) -> list[uuid.UUID]:
-    rows = session.execute(text("SELECT id FROM accounts WHERE is_active ORDER BY name")).all()
-    return [row[0] for row in rows]
-
-
 def list_accounts(
     session: Session, scope: Sequence[uuid.UUID], limit: int, offset: int
 ) -> tuple[list[AccountRow], int]:
