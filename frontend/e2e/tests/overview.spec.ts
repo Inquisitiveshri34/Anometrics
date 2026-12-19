@@ -21,14 +21,18 @@ test('shows four KPI cards with values and comparisons', async ({ page, checkA11
 
 test('the range ends at the last day with data and is kept in the URL', async ({ page }) => {
   await openDecorStore(page);
-  const request = page.waitForRequest((r) => r.url().includes('/kpis') && r.url().includes('from=2026-02-01'));
+  const request = page.waitForRequest(
+    (r) => r.url().includes('/kpis') && r.url().includes('from=2026-02-01'),
+  );
   await page.getByTestId('range-select').selectOption('14');
   const sent = await request;
   expect(sent.url()).toContain('to=2026-02-14');
   await expect(page).toHaveURL(/range=14/);
 });
 
-test('campaign table lists the account campaigns and follows the account switcher', async ({ page }) => {
+test('campaign table lists the account campaigns and follows the account switcher', async ({
+  page,
+}) => {
   await openDecorStore(page);
   const rows = page.getByTestId('campaign-table').getByTestId('campaign-row');
   await expect(rows).toHaveCount(3);
@@ -52,7 +56,11 @@ test('undefined cost per conversion shows a dash', async ({ page }) => {
     const response = await route.fetch();
     const body = await response.json();
     for (const kpi of body.kpis) {
-      if (kpi.key === 'cpa') { kpi.value = null; kpi.value_display = '—'; kpi.change_pct = null; }
+      if (kpi.key === 'cpa') {
+        kpi.value = null;
+        kpi.value_display = '—';
+        kpi.change_pct = null;
+      }
     }
     await route.fulfill({ response, json: body });
   });

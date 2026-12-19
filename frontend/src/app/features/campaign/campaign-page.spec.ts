@@ -42,7 +42,7 @@ function seriesBody(withBaseline: boolean) {
   };
 }
 
-async function setup(url: string, withBaseline = true) {
+async function setup(url: string, withBaseline = true, campaign: object = CAMPAIGN) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -56,7 +56,7 @@ async function setup(url: string, withBaseline = true) {
   http
     .expectOne((r) => r.url === '/api/v1/accounts')
     .flush({ items: [ACCOUNT], page: 1, page_size: 100, total: 1 });
-  http.expectOne('/api/v1/campaigns/c1').flush(CAMPAIGN);
+  http.expectOne('/api/v1/campaigns/c1').flush(campaign);
   harness.detectChanges();
   await harness.fixture.whenStable();
   harness.detectChanges();
@@ -69,6 +69,22 @@ async function setup(url: string, withBaseline = true) {
 }
 
 describe('CampaignPage', () => {
+  it('shows when the campaign is muted, under its name', async () => {
+    const { root } = await setup('/campaigns/c1', true, {
+      ...CAMPAIGN,
+      muted_until: '2026-01-29T10:00:00Z',
+      muted_mute_id: 'm1',
+    });
+    const label = root.querySelector('[data-testid="muted-label"]');
+    expect(label?.textContent?.trim()).toBe('Muted until 29 Jan 2026');
+    expect(label?.previousElementSibling?.tagName).toBe('H1');
+  });
+
+  it('shows no mute label when the campaign is not muted', async () => {
+    const { root } = await setup('/campaigns/c1', true, { ...CAMPAIGN, muted_until: null });
+    expect(root.querySelector('[data-testid="muted-label"]')).toBeNull();
+  });
+
   it('requests 60 days ending at the last data day, with the cost metric by default', async () => {
     const { series, root } = await setup('/campaigns/c1');
     expect(series.request.params.get('metric')).toBe('cost');

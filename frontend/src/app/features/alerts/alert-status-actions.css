@@ -1,4 +1,9 @@
-.actions,
+:host,
+.actions {
+  /* The buttons join the page's action row; only a narrow screen wraps them. */
+  display: contents;
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
@@ -21,10 +26,10 @@ button:disabled {
 }
 
 .dialog {
+  flex: 1 0 100%;
   display: grid;
   gap: var(--space-2);
   max-width: 28rem;
-  margin-top: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: 4px;

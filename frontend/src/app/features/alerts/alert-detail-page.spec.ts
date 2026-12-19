@@ -240,6 +240,8 @@ describe('AlertDetailPage', () => {
     expect(items[1]).toContain('m***@example.com');
     expect(items[1]).toContain('open → acknowledged');
     expect(items[1]).toContain('Budget typo fixed');
+    // Words are separated: user, transition and note never run together.
+    expect(items[1]).toContain('by m***@example.com (open → acknowledged) “Budget typo fixed”');
   });
 
   it('renders the chart region once the series arrives', async () => {

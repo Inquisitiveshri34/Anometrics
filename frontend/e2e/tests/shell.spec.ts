@@ -6,7 +6,10 @@ test('shell shows the product, navigation and the demo accounts', async ({ page,
   await expect(page.getByTestId('app-title')).toContainText('Anometrics');
   await expect(page.getByTestId('nav-overview')).toBeVisible();
   await expect(page.getByTestId('nav-alerts')).toBeVisible();
-  await expect(page.getByTestId('account-switcher').locator('option')).toHaveText(['Client B Fitness', 'Décor Store']);
+  await expect(page.getByTestId('account-switcher').locator('option')).toHaveText([
+    'Client B Fitness',
+    'Décor Store',
+  ]);
   await checkA11y();
 });
 
@@ -20,7 +23,9 @@ test('choosing an account is kept in the URL', async ({ page }) => {
   await expect(selected).toHaveText('Décor Store');
 });
 
-test('the first Tab focuses the skip link, which moves focus to the main content', async ({ page }) => {
+test('the first Tab focuses the skip link, which moves focus to the main content', async ({
+  page,
+}) => {
   await page.goto('/overview');
   await expect(page.getByTestId('skip-link')).toBeAttached();
   await page.keyboard.press('Tab');
@@ -34,7 +39,12 @@ test('API errors appear as readable toasts', async ({ page }) => {
     route.fulfill({
       status: 500,
       contentType: 'application/problem+json',
-      body: JSON.stringify({ title: 'Server error', detail: 'Something went wrong on our side.', status: 500, code: 'INTERNAL_ERROR' }),
+      body: JSON.stringify({
+        title: 'Server error',
+        detail: 'Something went wrong on our side.',
+        status: 500,
+        code: 'INTERNAL_ERROR',
+      }),
     }),
   );
   await page.goto('/overview');

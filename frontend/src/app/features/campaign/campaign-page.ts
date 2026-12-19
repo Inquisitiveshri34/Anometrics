@@ -27,6 +27,7 @@ import { NotFound } from '../../shared/components/not-found/not-found';
 import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { TrendChartTable } from '../../shared/components/trend-chart/trend-chart-table';
 import { rangeEndingAt } from '../../shared/date-range';
+import { formatDate } from '../../shared/format';
 import { METRICS, RANGE_DAYS } from '../../shared/metrics';
 
 const DEFAULT_METRIC: Metric = 'cost';
@@ -89,6 +90,11 @@ export class CampaignPage {
     { initialValue: LOADING as Block<Campaign> },
   );
   protected readonly campaign = computed(() => this.campaignBlock().data);
+  /** "Muted until 29 Jan 2026" while the campaign has an active mute, else null. */
+  protected readonly mutedLabel = computed(() => {
+    const until = this.campaign()?.muted_until;
+    return until ? `Muted until ${formatDate(until)}` : null;
+  });
   protected readonly campaignNotFound = computed(() => this.campaignBlock().status === 'not-found');
   protected readonly campaignError = computed(() => this.campaignBlock().status === 'error');
 

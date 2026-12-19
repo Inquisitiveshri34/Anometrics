@@ -1,14 +1,14 @@
 @if (label(); as text) {
-  <p class="muted">
-    <span data-testid="muted-label">{{ text }}</span>
-    <button type="button" data-testid="mute-end" [disabled]="saving()" (click)="end()">
-      End mute
-    </button>
-  </p>
+  <span data-testid="muted-label">{{ text }}</span>
 }
 <button type="button" data-testid="mute-button" aria-haspopup="dialog" (click)="openDialog()">
   {{ label() ? 'Change mute' : 'Mute this campaign' }}
 </button>
+@if (label()) {
+  <button type="button" data-testid="mute-end" [disabled]="saving()" (click)="end()">
+    End mute
+  </button>
+}
 @if (open()) {
   <div
     class="dialog"

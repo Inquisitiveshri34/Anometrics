@@ -48,7 +48,9 @@ for (const withAccountParam of [true, false]) {
     await expect(page).toHaveURL(new RegExp(`/alerts/${foreignAlertId}`));
     await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByTestId('user-menu')).toHaveText('meera@example.com');
-    await expect(page.getByTestId('account-switcher').locator('option')).toHaveText(['Décor Store']);
+    await expect(page.getByTestId('account-switcher').locator('option')).toHaveText([
+      'Décor Store',
+    ]);
     await expect(page).not.toHaveURL(new RegExp(foreignAccountId)); // the foreign id is dropped
     expect(statuses).not.toContain(401);
     expect(statuses).not.toContain(403);

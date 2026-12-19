@@ -117,13 +117,13 @@
             <strong>{{ event.label }}</strong>
             <time [attr.datetime]="event.datetime">{{ event.at }}</time>
             @if (event.user) {
-              <span>by {{ event.user }}</span>
+              &ngsp;<span>by {{ event.user }}</span>
             }
             @if (event.transition) {
-              <span>({{ event.transition }})</span>
+              &ngsp;<span>({{ event.transition }})</span>
             }
             @if (event.note) {
-              <span class="note">“{{ event.note }}”</span>
+              &ngsp;<span class="note">“{{ event.note }}”</span>
             }
           </li>
         }

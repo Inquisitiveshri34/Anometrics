@@ -10,15 +10,9 @@ import {
 } from '@angular/core';
 import { ApiClient, type MuteDays } from '../../core/api/api-client';
 import { ToastService } from '../../core/toast-service';
+import { formatDate } from '../../shared/format';
 
 export const MUTE_DAYS: readonly MuteDays[] = [1, 3, 7, 14];
-
-const DATE = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
 
 interface ActiveMute {
   id: string;
@@ -56,7 +50,7 @@ export class MuteDialog {
   });
   protected readonly label = computed(() => {
     const mute = this.active();
-    return mute ? `Muted until ${DATE.format(new Date(mute.until))}` : null;
+    return mute ? `Muted until ${formatDate(mute.until)}` : null;
   });
 
   protected openDialog(): void {

@@ -26,6 +26,11 @@ export function formatDay(iso: string): string {
   return DAY.format(new Date(`${iso}T00:00:00Z`));
 }
 
+/** `2026-01-29T10:00:00Z` → `29 Jan 2026` (the UTC calendar day of a timestamp). */
+export function formatDate(timestamp: string): string {
+  return DAY.format(new Date(timestamp));
+}
+
 const PERCENT = new Intl.NumberFormat('en-US', {
   style: 'percent',
   minimumFractionDigits: 0,

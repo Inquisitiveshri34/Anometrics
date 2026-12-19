@@ -1,6 +1,11 @@
 .head h1 {
   margin-bottom: var(--space-1);
 }
+.muted {
+  margin: 0 0 var(--space-1);
+  color: var(--color-warning);
+  font-weight: 600;
+}
 .account {
   margin: 0 0 var(--space-4);
   color: var(--color-muted);
