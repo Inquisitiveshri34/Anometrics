@@ -19,3 +19,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Detect job, grouped alerts, in-app notifications, pipeline and demo seed
 - Dashboard API: accounts, KPIs, campaigns, series
 - Alert list and detail API; committed OpenAPI contract
+- Angular shell, typed API client, Playwright setup

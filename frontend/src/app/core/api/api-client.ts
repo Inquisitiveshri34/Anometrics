@@ -1,0 +1,80 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import type { components, paths } from './schema';
+
+type Schemas = components['schemas'];
+
+export type Account = Schemas['AccountOut'];
+export type AccountPage = Schemas['Page_AccountOut_'];
+export type Kpis = Schemas['KpisOut'];
+export type Campaign = Schemas['CampaignOut'];
+export type CampaignPage = Schemas['Page_CampaignRowOut_'];
+export type Series = Schemas['SeriesOut'];
+export type Metric = Schemas['Metric'];
+export type AlertPage = Schemas['Page_AlertListItem_'];
+export type AlertDetail = Schemas['AlertDetail'];
+export type AlertQuery = NonNullable<paths['/api/v1/alerts']['get']['parameters']['query']>;
+
+/** Optional date range (YYYY-MM-DD, inclusive); omitted bounds use the API defaults. */
+export interface DateRangeQuery {
+  from?: string;
+  to?: string;
+}
+
+const BASE = '/api/v1';
+
+type ParamValue =
+  string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
+
+function toParams(values: Record<string, ParamValue>): HttpParams {
+  let params = new HttpParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined || value === null) continue;
+    for (const item of Array.isArray(value) ? value : [value]) {
+      params = params.append(key, String(item));
+    }
+  }
+  return params;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ApiClient {
+  private readonly http = inject(HttpClient);
+
+  getAccounts(): Observable<AccountPage> {
+    return this.http.get<AccountPage>(`${BASE}/accounts`, { params: toParams({ page_size: 100 }) });
+  }
+
+  getAccount(id: string): Observable<Account> {
+    return this.http.get<Account>(`${BASE}/accounts/${id}`);
+  }
+
+  getKpis(id: string, range: DateRangeQuery = {}): Observable<Kpis> {
+    return this.http.get<Kpis>(`${BASE}/accounts/${id}/kpis`, { params: toParams({ ...range }) });
+  }
+
+  getCampaigns(id: string, range: DateRangeQuery = {}): Observable<CampaignPage> {
+    return this.http.get<CampaignPage>(`${BASE}/accounts/${id}/campaigns`, {
+      params: toParams({ ...range, page_size: 100 }),
+    });
+  }
+
+  getCampaign(id: string): Observable<Campaign> {
+    return this.http.get<Campaign>(`${BASE}/campaigns/${id}`);
+  }
+
+  getSeries(id: string, metric: Metric, range: DateRangeQuery = {}): Observable<Series> {
+    return this.http.get<Series>(`${BASE}/campaigns/${id}/series`, {
+      params: toParams({ metric, ...range }),
+    });
+  }
+
+  getAlerts(query: AlertQuery = {}): Observable<AlertPage> {
+    return this.http.get<AlertPage>(`${BASE}/alerts`, { params: toParams({ ...query }) });
+  }
+
+  getAlert(id: string): Observable<AlertDetail> {
+    return this.http.get<AlertDetail>(`${BASE}/alerts/${id}`);
+  }
+}

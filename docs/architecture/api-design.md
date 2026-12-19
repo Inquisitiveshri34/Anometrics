@@ -268,7 +268,9 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 
 ### 6.5 Alerts
 
-The machine-readable contract for every endpoint is the committed file [`openapi/openapi.json`](../../openapi/openapi.json), regenerated with `make api-client`; the CI job `contract` fails when it is out of date.
+The machine-readable contract for every endpoint is the committed file [`openapi/openapi.json`](../../openapi/openapi.json), regenerated with `make api-client`, which also regenerates the typed frontend definitions `frontend/src/app/core/api/schema.d.ts`; the CI job `contract` fails when either is out of date.
+
+> **TODO (remove the override):** `frontend/package.json` has `"overrides": { "openapi-typescript": { "typescript": "$typescript" } }` because `openapi-typescript` 7.x declares a peer dependency on TypeScript 5 while the app uses TypeScript 6. The override is scoped to that one package and only changes its peer resolution; the tree contains a single TypeScript version. Remove it once a release of `openapi-typescript` supports TypeScript 6.
 
 **`GET /alerts`**
 

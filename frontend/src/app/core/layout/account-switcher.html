@@ -1,0 +1,20 @@
+<label for="account-select">Account</label>
+<select
+  id="account-select"
+  data-testid="account-switcher"
+  [disabled]="context.unavailable()"
+  (change)="choose($event)"
+>
+  @if (context.unavailable()) {
+    <option value="" selected>Accounts unavailable</option>
+  } @else {
+    @if (context.allowAll()) {
+      <option value="" [selected]="context.selectedAccountId() === ''">All accounts</option>
+    }
+    @for (account of context.accounts(); track account.id) {
+      <option [value]="account.id" [selected]="account.id === context.selectedAccountId()">
+        {{ account.name }}
+      </option>
+    }
+  }
+</select>

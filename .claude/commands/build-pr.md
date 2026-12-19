@@ -33,6 +33,10 @@ You are implementing exactly one PR of the Anometrics project. Follow these step
    - Run `bash scripts/verify/pr-NN.sh`. Done means it exits 0, prints no FAIL, and runs
      the full earlier test suite too, not just this PR's tests.
    - If something fails, fix the code and run it again.
+   - If any test run fails, even once and even if it looks flaky, do not push. Stop and report
+     the failure.
+   - For PRs that touch `frontend/`, also run the full E2E suite with `--repeat-each=3` before
+     pushing; it must have 0 failures.
    - Never edit, skip, xfail or loosen a locked test, and never change the verify script
      to make it pass.
    - If you believe a locked test or the brief itself is wrong, stop and explain why with
