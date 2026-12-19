@@ -20,8 +20,8 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE TABLE campaigns (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+          id uuid NOT NULL DEFAULT gen_random_uuid(),
+          account_id uuid NOT NULL,
           external_id text NOT NULL,
           name text NOT NULL,
           status text NOT NULL,
@@ -32,7 +32,10 @@ def upgrade() -> None:
           updated_at timestamptz NOT NULL DEFAULT now(),
           CONSTRAINT ck_campaigns_status
             CHECK (status IN ('ENABLED','PAUSED','REMOVED','UNKNOWN')),
-          CONSTRAINT uq_campaigns_account_id_external_id UNIQUE (account_id, external_id)
+          CONSTRAINT uq_campaigns_account_id_external_id UNIQUE (account_id, external_id),
+          CONSTRAINT pk_campaigns PRIMARY KEY (id),
+          CONSTRAINT fk_campaigns_account_id_accounts
+            FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT
         )
         """
     )
@@ -41,7 +44,7 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE TABLE daily_metrics (
-          campaign_id uuid NOT NULL REFERENCES campaigns(id) ON DELETE RESTRICT,
+          campaign_id uuid NOT NULL,
           metric_date date NOT NULL,
           impressions bigint NOT NULL,
           clicks bigint NOT NULL,
@@ -59,7 +62,9 @@ def upgrade() -> None:
           CONSTRAINT ck_daily_metrics_cost_micros_nonneg CHECK (cost_micros >= 0),
           CONSTRAINT ck_daily_metrics_conversions_nonneg CHECK (conversions >= 0),
           CONSTRAINT ck_daily_metrics_conversion_value_micros_nonneg
-            CHECK (conversion_value_micros >= 0)
+            CHECK (conversion_value_micros >= 0),
+          CONSTRAINT fk_daily_metrics_campaign_id_campaigns
+            FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE RESTRICT
         )
         """
     )

@@ -18,12 +18,12 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE TABLE job_runs (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          parent_run_id uuid REFERENCES job_runs(id) ON DELETE CASCADE,
+          id uuid NOT NULL DEFAULT gen_random_uuid(),
+          parent_run_id uuid,
           job_type text NOT NULL,
           trigger text NOT NULL DEFAULT 'manual',
           source text,
-          account_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
+          account_id uuid,
           range_start date,
           range_end date,
           status text NOT NULL,
@@ -44,7 +44,12 @@ def upgrade() -> None:
             job_type IN ('pipeline','ingest','detect','notify','backfill','evaluate')),
           CONSTRAINT ck_job_runs_trigger CHECK (trigger IN ('schedule','manual','api')),
           CONSTRAINT ck_job_runs_status CHECK (
-            status IN ('running','succeeded','partial','failed','skipped_locked'))
+            status IN ('running','succeeded','partial','failed','skipped_locked')),
+          CONSTRAINT pk_job_runs PRIMARY KEY (id),
+          CONSTRAINT fk_job_runs_parent_run_id_job_runs
+            FOREIGN KEY (parent_run_id) REFERENCES job_runs(id) ON DELETE CASCADE,
+          CONSTRAINT fk_job_runs_account_id_accounts
+            FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL
         )
         """
     )
