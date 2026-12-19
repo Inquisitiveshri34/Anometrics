@@ -46,7 +46,7 @@
 | D21 | SearchStream for daily metric reports | Integration | Accepted |
 | D22 | Synthetic, manifest-described data as the primary evaluation set | Evaluation | Accepted |
 | OD1 | Database hosting | Deployment | **Open** — decide by M7 |
-| OD2 | Email provider | Alerts | **Open** — decide by M5 |
+| OD2 | Email provider | Alerts | **Closed** — plain SMTP, provider chosen by configuration (PR-20), see [OD2](#od2--email-provider-decide-by-m5) |
 | OD3 | Chart library | Frontend | **Closed** — Chart.js 4 (PR-15), see [OD3](#od3--chart-library-decide-by-m4) |
 | OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
@@ -179,6 +179,20 @@
 
 ### OD2 — Email provider (decide by M5)
 Options: a transactional email API (free tier), or SMTP from an existing mailbox with an app password. **Criteria:** deliverability, free quota vs demo volume, API simplicity, no domain verification blockers. Locally, mailpit is used regardless.
+
+**Decision (PR-20): OD2 closed — plain SMTP (Python `smtplib`), configured only through `MAIL_*` environment variables.**
+
+| Criterion | SMTP (chosen) | Transactional HTTP API |
+| --- | --- | --- |
+| Code paths | One: the same `SmtpMailer` talks to Mailpit locally and to any real server in the cloud | A second `ApiMailer` for the cloud next to SMTP for Mailpit, so the cloud path would never be exercised locally |
+| Dependencies | None (standard library) | A vendor SDK or HTTP client, plus an API key to manage |
+| Provider lock-in | None: any provider's SMTP relay, or a mailbox with an app password, works by changing five variables | Tied to one vendor's payload format |
+| Domain verification | Not needed for a mailbox with an app password; a relay needs it only if it is chosen | Usually required before sending |
+| Deliverability / free quota | Decided by the SMTP server picked at deployment (PR-27); not a property of the code | Same |
+
+The code keeps the choice open on purpose: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_USE_TLS` select the server, and the `Mailer` protocol (`alerts/mailer.py`) lets an `ApiMailer` be added later without touching the notify job. The concrete SMTP server, its quota and its deliverability check are recorded here when the cloud environment is set up. In-app notifications stay the primary channel (R8): a failed email never blocks them.
+
+**Delivery rules decided with it:** up to 3 attempts with a wait of `base` then `2 × base` seconds in between (`MAIL_RETRY_BASE_SECONDS`, default 2); a unique key `(alert, channel, recipient, severity)` makes a repeat run send nothing; a severity increase is a new key and gives an `Update:` email; a failed email is stored as `failed` with its attempts and error and counted in `job_runs.notifications_failed`, but the notify run still finishes `succeeded` so the pipeline carries on.
 
 ### OD3 — Chart library (decide by M4)
 Options: ECharts (via an Angular wrapper), Chart.js (via a wrapper), D3 (hand-built). **Criteria:** shaded band + markers, keyboard/screen-reader support or easy table fallback, bundle size, Angular-version compatibility, licence. The `TrendChartComponent` wrapper keeps the choice swappable.
