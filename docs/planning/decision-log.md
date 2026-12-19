@@ -51,6 +51,7 @@
 | OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
 | OD6 | Severity of conversion-ratio metrics (cpa, cvr) at low conversion counts | Detection | **Open** — decide in PR-25 (M8) |
+| OD7 | Synthetic `conversion_value` has no lag snapshots (only `conv_revealed_d0..d3` for conversions), so value and conversions disagree on recent days; decide whether the generator should lag value too | Evaluation | **Open** — note only, not scheduled |
 
 ---
 
