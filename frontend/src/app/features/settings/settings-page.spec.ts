@@ -1,9 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AccountContext } from '../../core/account-context';
+import { errorInterceptor } from '../../core/error-interceptor';
 import { ToastService } from '../../core/toast-service';
 import { SettingsPage } from './settings-page';
 import { serverErrors, toForm, toRequest, validate } from './settings-form';
@@ -43,10 +44,10 @@ const HISTORY = {
   total: 1,
 };
 
-async function setup() {
+async function setup(interceptors = false) {
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(),
+      provideHttpClient(withInterceptors(interceptors ? [errorInterceptor] : [])),
       provideHttpClientTesting(),
       provideRouter([{ path: 'settings', component: SettingsPage }]),
     ],
@@ -208,5 +209,18 @@ describe('SettingsPage', () => {
     harness.detectChanges();
     expect(el('field-error-min_volume.clicks_for_cvr')!.textContent).toContain('Server says no');
     expect(toasts.toasts()).toEqual([]);
+  });
+
+  it('shows one toast when the save fails with a server error', async () => {
+    const { http, save } = await setup(true);
+    save();
+    http
+      .expectOne((r) => r.method === 'PUT')
+      .flush({ title: 'Server error' }, { status: 500, statusText: 'x' });
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => t.message),
+    ).toEqual(['Could not save the settings. Try again.']);
   });
 });

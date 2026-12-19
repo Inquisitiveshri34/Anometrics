@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { NOT_FOUND_IS_HANDLED, errorInterceptor } from './error-interceptor';
+import { ERROR_IS_HANDLED, NOT_FOUND_IS_HANDLED, errorInterceptor } from './error-interceptor';
 import { ToastService } from './toast-service';
 
 describe('errorInterceptor', () => {
@@ -95,6 +95,22 @@ describe('errorInterceptor', () => {
       http.get('/x').subscribe({ error: () => undefined });
       controller.expectOne('/x').flush({ title: 'Not found' }, { status: 404, statusText: 'x' });
       expect(toasts.toasts().map((t) => t.message)).toEqual(['Not found']);
+    });
+  });
+
+  describe('requests whose caller shows its own error', () => {
+    const context = () => new HttpContext().set(ERROR_IS_HANDLED, true);
+
+    it.each([404, 409, 422, 500, 503])('does not toast a %i', (status) => {
+      http.put('/x', {}, { context: context() }).subscribe({ error: () => undefined });
+      controller.expectOne('/x').flush({ title: 'Boom' }, { status, statusText: 'x' });
+      expect(toasts.toasts()).toEqual([]);
+    });
+
+    it('keeps the generic toast on requests without the flag', () => {
+      http.put('/x', {}).subscribe({ error: () => undefined });
+      controller.expectOne('/x').flush({ title: 'Boom' }, { status: 500, statusText: 'x' });
+      expect(toasts.toasts().map((t) => t.message)).toEqual(['Boom']);
     });
   });
 });

@@ -17,7 +17,7 @@ test('success toasts use role=status and error toasts keep role=alert', async ({
   await checkA11y();
 });
 
-test('an error toast keeps role=alert', async ({ page }) => {
+test('a failed settings save shows exactly one error toast', async ({ page }) => {
   await page.goto('/settings');
   await page.getByTestId('account-switcher').selectOption({ label: 'Décor Store' });
   await expect(page.getByTestId('setting-threshold')).toBeVisible();
@@ -27,11 +27,25 @@ test('an error toast keeps role=alert', async ({ page }) => {
       : route.continue(),
   );
   await page.getByTestId('settings-save').click();
-  // The error interceptor and the page each raise a toast; both are errors.
-  const toasts = page.getByTestId('toast');
-  await expect(toasts.filter({ hasText: 'Could not save the settings' })).toHaveAttribute(
-    'role',
-    'alert',
+  const toast = page.getByTestId('toast');
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toContainText('Could not save the settings. Try again.');
+  await expect(toast).toHaveAttribute('role', 'alert');
+});
+
+test('a failed mute shows exactly one error toast', async ({ page }) => {
+  await page.goto('/alerts?severity=critical');
+  await page.getByTestId('alert-row').first().getByTestId('alert-link').click();
+  await expect(page.getByTestId('mute-button')).toBeVisible();
+  await page.route('**/api/v1/campaigns/*/mutes', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' })
+      : route.continue(),
   );
-  for (const toast of await toasts.all()) await expect(toast).toHaveAttribute('role', 'alert');
+  await page.getByTestId('mute-button').click();
+  await page.getByTestId('mute-confirm').click();
+  const toast = page.getByTestId('toast');
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toContainText('Could not mute the campaign. Try again.');
+  await expect(toast).toHaveAttribute('role', 'alert');
 });

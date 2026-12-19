@@ -1,7 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { errorInterceptor } from '../../core/error-interceptor';
+import { ToastService } from '../../core/toast-service';
 import { MuteDialog } from './mute-dialog';
 
 @Component({
@@ -81,5 +83,51 @@ describe('MuteDialog', () => {
     fixture.detectChanges();
     expect(byId('muted-label')).toBeNull();
     expect(byId('mute-button')?.textContent).toContain('Mute this campaign');
+  });
+});
+
+describe('MuteDialog failures (with the error interceptor)', () => {
+  function setup(until: string | null = null, muteId: string | null = null) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.until.set(until);
+    fixture.componentInstance.muteId.set(muteId);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const byId = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    return { fixture, byId, http: TestBed.inject(HttpTestingController) };
+  }
+
+  it('shows one toast when muting fails', () => {
+    const { fixture, byId, http } = setup();
+    byId('mute-button')?.click();
+    fixture.detectChanges();
+    byId('mute-confirm')?.click();
+    http
+      .expectOne('/api/v1/campaigns/c1/mutes')
+      .flush({ title: 'Server error' }, { status: 500, statusText: 'x' });
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => t.message),
+    ).toEqual(['Could not mute the campaign. Try again.']);
+  });
+
+  it('shows one toast when ending a mute fails', () => {
+    const { byId, http } = setup('2026-01-29T10:00:00Z', 'm9');
+    byId('mute-end')?.click();
+    http
+      .expectOne('/api/v1/campaigns/c1/mutes/m9')
+      .flush({ title: 'Server error' }, { status: 500, statusText: 'x' });
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => t.message),
+    ).toEqual(['Could not end the mute. Try again.']);
   });
 });

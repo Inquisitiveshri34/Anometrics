@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { FIELD_ERRORS_ARE_HANDLED, NOT_FOUND_IS_HANDLED } from '../error-interceptor';
+import { ERROR_IS_HANDLED, NOT_FOUND_IS_HANDLED } from '../error-interceptor';
 import type { components, paths } from './schema';
 
 type Schemas = components['schemas'];
@@ -37,8 +37,8 @@ const BASE = '/api/v1';
 /** Detail pages show a not-found page themselves, so a 404 should not also toast. */
 const DETAIL_CONTEXT = new HttpContext().set(NOT_FOUND_IS_HANDLED, true);
 
-/** A form's 422 is shown next to its fields, so it should not also toast. */
-const FORM_CONTEXT = new HttpContext().set(FIELD_ERRORS_ARE_HANDLED, true);
+/** The caller shows its own message when the request fails, so no generic toast as well. */
+const OWN_ERROR_CONTEXT = new HttpContext().set(ERROR_IS_HANDLED, true);
 
 type ParamValue =
   string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
@@ -95,22 +95,29 @@ export class ApiClient {
   }
 
   changeAlertStatus(id: string, change: AlertStatusChange): Observable<AlertDetail> {
-    return this.http.patch<AlertDetail>(`${BASE}/alerts/${id}`, change);
-  }
-
-  bulkAlertStatus(request: BulkStatusRequest): Observable<BulkStatusResult> {
-    return this.http.post<BulkStatusResult>(`${BASE}/alerts/bulk-status`, request);
-  }
-
-  muteCampaign(id: string, days: MuteDays, reason?: string): Observable<Mute> {
-    return this.http.post<Mute>(`${BASE}/campaigns/${id}/mutes`, {
-      days,
-      reason: reason || null,
+    return this.http.patch<AlertDetail>(`${BASE}/alerts/${id}`, change, {
+      context: OWN_ERROR_CONTEXT,
     });
   }
 
+  bulkAlertStatus(request: BulkStatusRequest): Observable<BulkStatusResult> {
+    return this.http.post<BulkStatusResult>(`${BASE}/alerts/bulk-status`, request, {
+      context: OWN_ERROR_CONTEXT,
+    });
+  }
+
+  muteCampaign(id: string, days: MuteDays, reason?: string): Observable<Mute> {
+    return this.http.post<Mute>(
+      `${BASE}/campaigns/${id}/mutes`,
+      { days, reason: reason || null },
+      { context: OWN_ERROR_CONTEXT },
+    );
+  }
+
   endMute(campaignId: string, muteId: string): Observable<void> {
-    return this.http.delete<void>(`${BASE}/campaigns/${campaignId}/mutes/${muteId}`);
+    return this.http.delete<void>(`${BASE}/campaigns/${campaignId}/mutes/${muteId}`, {
+      context: OWN_ERROR_CONTEXT,
+    });
   }
 
   getNotifications(query: { unread?: boolean; page?: number } = {}): Observable<NotificationPage> {
@@ -131,10 +138,10 @@ export class ApiClient {
     return this.http.get<Settings>(`${BASE}/accounts/${accountId}/settings`);
   }
 
-  /** A 422 is shown next to the fields, so it raises no toast of its own. */
+  /** The page shows 422 field errors and any other failure itself. */
   putSettings(accountId: string, body: SettingsRequest): Observable<Settings> {
     return this.http.put<Settings>(`${BASE}/accounts/${accountId}/settings`, body, {
-      context: FORM_CONTEXT,
+      context: OWN_ERROR_CONTEXT,
     });
   }
 

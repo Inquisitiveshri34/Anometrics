@@ -34,8 +34,12 @@ export function messageFromError(error: HttpErrorResponse): string {
  */
 export const NOT_FOUND_IS_HANDLED = new HttpContextToken<boolean>(() => false);
 
-/** Set on a form submit whose 422 answer is shown next to the fields: no toast for that one. */
-export const FIELD_ERRORS_ARE_HANDLED = new HttpContextToken<boolean>(() => false);
+/**
+ * Set on a request whose caller shows its own message when it fails (a form's field errors or
+ * "Could not mute the campaign"): the interceptor then raises no toast, so one error is one
+ * message. Requests without it keep the generic toast.
+ */
+export const ERROR_IS_HANDLED = new HttpContextToken<boolean>(() => false);
 
 /** Sign-in problems are shown on the login page, and a 401 elsewhere redirects to it. */
 function isSilent(req: HttpRequest<unknown>, error: HttpErrorResponse): boolean {
@@ -43,7 +47,7 @@ function isSilent(req: HttpRequest<unknown>, error: HttpErrorResponse): boolean 
     error.status === 401 ||
     req.url.startsWith('/api/v1/auth/') ||
     (error.status === 404 && req.context.get(NOT_FOUND_IS_HANDLED)) ||
-    (error.status === 422 && req.context.get(FIELD_ERRORS_ARE_HANDLED))
+    req.context.get(ERROR_IS_HANDLED)
   );
 }
 

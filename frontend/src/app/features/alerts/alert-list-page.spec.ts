@@ -1,9 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AccountContext } from '../../core/account-context';
+import { errorInterceptor } from '../../core/error-interceptor';
+import { ToastService } from '../../core/toast-service';
 import { AlertListPage } from './alert-list-page';
 
 const ACCOUNTS = [{ id: 'acc-1', name: 'Décor Store', last_data_date: '2026-02-14' }];
@@ -23,10 +25,10 @@ function item(n: number, severity = 'critical', status = 'open') {
   };
 }
 
-async function setup(url = '/alerts') {
+async function setup(url = '/alerts', interceptors = false) {
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(),
+      provideHttpClient(withInterceptors(interceptors ? [errorInterceptor] : [])),
       provideHttpClientTesting(),
       provideRouter([
         { path: 'alerts', component: AlertListPage, data: { allowAll: true } },
@@ -213,5 +215,24 @@ describe('AlertListPage', () => {
     );
     expect(boxes.every((box) => box.checked)).toBe(true);
     expect(root.querySelector('[data-testid="bulk-acknowledge"]')!.textContent).toContain('(2)');
+  });
+});
+
+describe('AlertListPage bulk failure (with the error interceptor)', () => {
+  it('shows one toast when acknowledging fails', async () => {
+    const { http, root, request, settle } = await setup('/alerts', true);
+    request().flush({ items: [item(1)], page: 1, page_size: 25, total: 1 });
+    await settle();
+    root.querySelector<HTMLInputElement>('[data-testid="alert-select"]')!.click();
+    await settle();
+    root.querySelector<HTMLButtonElement>('[data-testid="bulk-acknowledge"]')!.click();
+    http
+      .expectOne('/api/v1/alerts/bulk-status')
+      .flush({ title: 'Server error' }, { status: 500, statusText: 'x' });
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => t.message),
+    ).toEqual(['Could not acknowledge the selected alerts. Try again.']);
   });
 });

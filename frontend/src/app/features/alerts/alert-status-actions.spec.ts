@@ -1,8 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type AlertDetail } from '../../core/api/api-client';
+import { errorInterceptor } from '../../core/error-interceptor';
+import { ToastService } from '../../core/toast-service';
 import { AlertStatusActions, allowedStatuses } from './alert-status-actions';
 
 @Component({
@@ -95,5 +97,31 @@ describe('AlertStatusActions', () => {
     fixture.detectChanges();
     expect(byId('status-note')).toBeNull();
     http.verify();
+  });
+});
+
+describe('AlertStatusActions failures (with the error interceptor)', () => {
+  it('shows one toast when the status change fails', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const byId = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    byId('status-acknowledge')?.click();
+    fixture.detectChanges();
+    byId('status-confirm')?.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/alerts/a1')
+      .flush({ title: 'Conflict', detail: 'Nope.' }, { status: 409, statusText: 'x' });
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => t.message),
+    ).toEqual(['Could not change the alert status. Try again.']);
   });
 });
