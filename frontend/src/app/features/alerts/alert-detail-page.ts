@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   untracked,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,7 +34,9 @@ import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { rangeEndingAt } from '../../shared/date-range';
 import { formatAxisValue, formatDay, formatSeriesValue } from '../../shared/format';
 import { METRICS, RANGE_DAYS, metricLabel, metricUnit } from '../../shared/metrics';
+import { AlertStatusActions } from './alert-status-actions';
 import { statusLabel } from './alert-filters';
+import { MuteDialog } from './mute-dialog';
 
 /** Days shown after the alert day, so the chart shows what happened next. */
 const DAYS_AFTER = 7;
@@ -122,7 +125,7 @@ export interface EventRow {
 
 @Component({
   selector: 'app-alert-detail-page',
-  imports: [NotFound, SeverityBadge, TrendChart, RouterLink],
+  imports: [NotFound, SeverityBadge, TrendChart, RouterLink, AlertStatusActions, MuteDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './alert-detail-page.html',
   styleUrl: './alert-detail-page.css',
@@ -145,7 +148,12 @@ export class AlertDetailPage {
     toObservable(this.alertId).pipe(switchMap((id) => load(this.api.getAlert(id)))),
     { initialValue: LOADING as Block<AlertDetail> },
   );
-  protected readonly alert = computed(() => this.block().data);
+  /** The alert as returned by the last status change (replaces the loaded copy for this id). */
+  private readonly updated = signal<AlertDetail | null>(null);
+  protected readonly alert = computed(() => {
+    const changed = this.updated();
+    return changed && changed.id === this.alertId() ? changed : this.block().data;
+  });
   protected readonly notFound = computed(() => this.block().status === 'not-found');
   protected readonly failed = computed(() => this.block().status === 'error');
 
@@ -253,6 +261,10 @@ export class AlertDetailPage {
       syncedFor = alert.id;
       untracked(() => this.context.select(alert.account.id, { replaceUrl: true }));
     });
+  }
+
+  protected onStatusChanged(alert: AlertDetail): void {
+    this.updated.set(alert);
   }
 
   protected openAlert(id: string): void {

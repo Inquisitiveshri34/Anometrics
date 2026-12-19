@@ -276,20 +276,27 @@ def demo_seed(
         raise typer.BadParameter("must be 'e2e'", param_hint="--fixture")
     until_date = _parse_date("--until", until)
     try:
-        summary = seed_demo(
-            manifest,
-            get_engine(),
-            until=until_date,
-            on_day=lambda day, status: typer.echo(f"{day}: {status}"),
-        )
+        if fixture == "e2e":
+            from anometrics.demo import seed_e2e
+
+            summary = seed_e2e(
+                manifest,
+                get_engine(),
+                get_settings().demo_password,
+                until=until_date,
+                on_day=lambda day, status: typer.echo(f"{day}: {status}"),
+            )
+            typer.echo("e2e fixture: users meera, arjun, sana, admin")
+        else:
+            summary = seed_demo(
+                manifest,
+                get_engine(),
+                until=until_date,
+                on_day=lambda day, status: typer.echo(f"{day}: {status}"),
+            )
     except AnometricsError as exc:
         typer.echo(f"{exc.code}: {exc.message}", err=True)
         raise typer.Exit(code=1) from exc
-    if fixture == "e2e":
-        from anometrics.demo import seed_e2e_fixture
-
-        seed_e2e_fixture(get_engine(), get_settings().demo_password)
-        typer.echo("e2e fixture: users meera, arjun, sana, admin")
     typer.echo(f"days replayed: {summary.days}")
     typer.echo(f"anomalies: new {summary.anomalies_created}, total {summary.anomalies_total}")
     typer.echo(f"alerts: new {summary.alerts_created}, total {summary.alerts_total}")

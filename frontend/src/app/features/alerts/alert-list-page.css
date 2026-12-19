@@ -31,3 +31,22 @@ td {
 .error {
   color: var(--color-critical);
 }
+.bulk {
+  margin-bottom: var(--space-2);
+}
+.bulk button {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.bulk button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.select {
+  width: 2rem;
+}

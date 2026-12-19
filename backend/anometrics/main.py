@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from anometrics import __version__
 from anometrics.api.errors import register_error_handlers
 from anometrics.api.middleware import RequestIdMiddleware
-from anometrics.api.routers import accounts, alerts, auth, campaigns, health, me
+from anometrics.api.routers import accounts, alerts, auth, campaigns, health, me, notifications
 from anometrics.core.config import get_settings
 from anometrics.core.logging import configure_logging
 
@@ -39,4 +39,5 @@ def create_app() -> FastAPI:
     app.include_router(accounts.router, prefix="/api/v1")
     app.include_router(campaigns.router, prefix="/api/v1")
     app.include_router(alerts.router, prefix="/api/v1")
+    app.include_router(notifications.router, prefix="/api/v1")
     return app

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from anometrics.api.schemas.common import StrictRequest
 
 
 class RefOut(BaseModel):
@@ -68,3 +71,26 @@ class AlertDetail(AlertListItem):
     anomalies: list[AnomalyOut]
     events: list[AlertEventOut]
     notifications: list[NotificationOut]
+
+
+class StatusChangeRequest(StrictRequest):
+    """`open` is accepted so that going back to it answers 409; `retracted` is system-only (422)."""
+
+    status: Literal["open", "acknowledged", "dismissed", "false_positive"]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class BulkStatusRequest(StrictRequest):
+    alert_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+    status: Literal["open", "acknowledged", "dismissed", "false_positive"]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class BulkFailureOut(BaseModel):
+    id: uuid.UUID
+    code: str
+
+
+class BulkStatusResponse(BaseModel):
+    updated: list[uuid.UUID]
+    failed: list[BulkFailureOut]

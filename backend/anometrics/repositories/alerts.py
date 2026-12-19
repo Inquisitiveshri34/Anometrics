@@ -47,7 +47,6 @@ class AlertSync:
             self.alert_id is not None
             and self.severity is not None
             and not self.retracted
-            and not self.is_muted
             and should_notify(self.previous_severity, self.severity)
         )
 
@@ -173,6 +172,8 @@ def sync_alert(
             },
         ).scalar_one()
         _event(session, alert_id, "created", None, severity.value)
+        if muted_now:
+            _event(session, alert_id, "muted")
         _attach(session, alert_id, active)
         return AlertSync(alert_id=alert_id, created=True, severity=severity, is_muted=muted_now)
 
@@ -196,6 +197,13 @@ def sync_alert(
     if previous is not None and SEVERITY_RANK[severity] > SEVERITY_RANK[previous]:
         _event(session, alert_id, "severity_increased", previous.value, severity.value)
 
+    if muted_now and not _is_flagged_muted(session, alert_id):
+        session.execute(
+            text("UPDATE alerts SET is_muted = true, updated_at = now() WHERE id = :id"),
+            {"id": alert_id},
+        )
+        _event(session, alert_id, "muted")
+
     session.execute(
         text(
             "UPDATE alerts SET severity = :sev, headline_metric = :hm, headline = :h, "
@@ -218,6 +226,14 @@ def sync_alert(
         previous_severity=previous,
         severity=severity,
         is_muted=muted_now,
+    )
+
+
+def _is_flagged_muted(session: Session, alert_id: uuid.UUID) -> bool:
+    return bool(
+        session.execute(
+            text("SELECT is_muted FROM alerts WHERE id = :id"), {"id": alert_id}
+        ).scalar()
     )
 
 
@@ -385,14 +401,18 @@ def get_alert(session: Session, scope: Sequence[uuid.UUID], alert_id: uuid.UUID)
 
 
 def load_anomalies(session: Session, alert_id: uuid.UUID) -> list[AnomalyRow]:
-    """Active anomalies first, then retracted ones; each group in metric order."""
+    """Active anomalies first, then retracted ones; each by severity, then spec metric order."""
     rows = session.execute(
         text(
             "SELECT metric, direction, rule, method, observed, baseline, spread, spread_effective, "
             "  z_score, ratio, threshold, window_start, window_end, baseline_days, severity, "
             "  status "
             "FROM anomalies WHERE alert_id = :id "
-            "ORDER BY (status = 'active') DESC, metric"
+            "ORDER BY (status = 'active') DESC, "
+            "  CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, "
+            "  CASE metric WHEN 'cost' THEN 0 WHEN 'conversions' THEN 1 WHEN 'clicks' THEN 2 "
+            "    WHEN 'impressions' THEN 3 WHEN 'ctr' THEN 4 WHEN 'cpc' THEN 5 WHEN 'cvr' THEN 6 "
+            "    WHEN 'cpa' THEN 7 ELSE 8 END"
         ),
         {"id": alert_id},
     ).all()
@@ -446,3 +466,53 @@ def load_notifications(session: Session, alert_id: uuid.UUID) -> list[Notificati
 def count_all(session: Session) -> int:
     """Number of rows in `alerts`, whatever their state."""
     return int(session.execute(text("SELECT count(*) FROM alerts")).scalar_one())
+
+
+# -- Status workflow (FR-11) -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class StatusRow:
+    id: uuid.UUID
+    status: str
+    status_note: str | None
+
+
+def lock_alert_status(
+    session: Session, scope: Sequence[uuid.UUID], alert_id: uuid.UUID
+) -> StatusRow | None:
+    """The alert's current status, row-locked; None when unknown or outside the scope."""
+    row = session.execute(
+        text(
+            "SELECT id, status, status_note FROM alerts "
+            "WHERE id = :id AND account_id = ANY(:scope) FOR UPDATE"
+        ),
+        {"id": alert_id, "scope": list(scope)},
+    ).first()
+    return StatusRow(*row) if row else None
+
+
+def change_status(
+    session: Session,
+    alert_id: uuid.UUID,
+    *,
+    from_status: str,
+    to_status: str,
+    user_id: uuid.UUID,
+    note: str | None,
+    at: datetime,
+) -> None:
+    session.execute(
+        text(
+            "UPDATE alerts SET status = :s, status_note = :n, status_changed_by = :u, "
+            "  status_changed_at = :at, updated_at = :at WHERE id = :id"
+        ),
+        {"id": alert_id, "s": to_status, "n": note, "u": user_id, "at": at},
+    )
+    session.execute(
+        text(
+            "INSERT INTO alert_events (alert_id, event_type, from_value, to_value, user_id, note) "
+            "VALUES (:a, 'status_changed', :f, :t, :u, :n)"
+        ),
+        {"a": alert_id, "f": from_status, "t": to_status, "u": user_id, "n": note},
+    )

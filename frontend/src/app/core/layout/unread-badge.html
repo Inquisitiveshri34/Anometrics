@@ -1,0 +1,5 @@
+@if (count() > 0) {
+  <span class="badge" role="status" data-testid="unread-badge" [attr.aria-label]="label()">{{
+    count()
+  }}</span>
+}

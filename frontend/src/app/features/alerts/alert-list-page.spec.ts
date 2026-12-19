@@ -172,4 +172,46 @@ describe('AlertListPage', () => {
     await settle();
     expect(root.querySelector('[role="alert"]')!.textContent).toContain('Could not load');
   });
+
+  it('acknowledges the selected alerts in one request and reloads the list', async () => {
+    const { http, root, request, settle } = await setup();
+    request().flush({
+      items: [item(1), item(2)],
+      page: 1,
+      page_size: 25,
+      total: 2,
+    });
+    await settle();
+    const button = root.querySelector<HTMLButtonElement>('[data-testid="bulk-acknowledge"]')!;
+    expect(button.disabled).toBe(true);
+
+    root.querySelectorAll<HTMLInputElement>('[data-testid="alert-select"]')[1].click();
+    await settle();
+    expect(button.disabled).toBe(false);
+    button.click();
+
+    const bulk = http.expectOne('/api/v1/alerts/bulk-status');
+    expect(bulk.request.method).toBe('POST');
+    expect(bulk.request.body).toEqual({ alert_ids: ['al-2'], status: 'acknowledged' });
+    bulk.flush({ updated: ['al-2'], failed: [] });
+    await settle();
+
+    request().flush({ items: [item(1)], page: 1, page_size: 25, total: 1 });
+    await settle();
+    expect(root.querySelectorAll('[data-testid="alert-select"]').length).toBe(1);
+    expect(button.disabled).toBe(true);
+  });
+
+  it('selects every alert on the page from the header checkbox', async () => {
+    const { root, request, settle } = await setup();
+    request().flush({ items: [item(1), item(2)], page: 1, page_size: 25, total: 2 });
+    await settle();
+    root.querySelector<HTMLInputElement>('[data-testid="alert-select-all"]')!.click();
+    await settle();
+    const boxes = Array.from(
+      root.querySelectorAll<HTMLInputElement>('[data-testid="alert-select"]'),
+    );
+    expect(boxes.every((box) => box.checked)).toBe(true);
+    expect(root.querySelector('[data-testid="bulk-acknowledge"]')!.textContent).toContain('(2)');
+  });
 });

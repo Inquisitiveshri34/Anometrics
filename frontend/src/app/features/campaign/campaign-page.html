@@ -6,6 +6,9 @@
   <header class="head" data-testid="campaign-header">
     <h1>{{ campaign()?.name ?? 'Campaign' }}</h1>
     @if (campaign(); as c) {
+      @if (mutedLabel(); as muted) {
+        <p class="muted" data-testid="muted-label">{{ muted }}</p>
+      }
       <p class="account">{{ c.account_name }}</p>
     }
   </header>
