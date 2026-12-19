@@ -16,7 +16,19 @@ Advertisers often find a budget leak or a tracking failure several days after it
 
 ## Status
 
-In development.
+MVP (v0.1.0): ingest, detect, alert and browse everything in the dashboard, on synthetic data. Email notifications, login, alert workflow, settings and the Google Ads source come next.
+
+## Try it locally
+
+```bash
+make up          # PostgreSQL, API, Angular dev server, Mailpit
+make migrate     # create the database tables
+make seed-demo   # load the synthetic_mini dataset and replay it, so the dashboard has alerts
+```
+
+Then open <http://localhost:4200>. The planted spike (Campaign X, 25 Jan 2026) shows on the overview, on the campaign chart and in the alert list; open it to see why it was raised.
+
+![An alert detail: headline, what to check, the unusual metrics and the trend chart (synthetic data)](docs/assets/mvp-alert-detail.png)
 
 ## Planned stack
 
