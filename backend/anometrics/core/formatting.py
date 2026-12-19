@@ -90,3 +90,14 @@ def format_change_pct(ratio: float | Decimal) -> str:
 def format_date(d: date) -> str:
     """`16 Dec 2026` (no zero padding, English month abbreviations)."""
     return f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
+
+
+def format_date_range(start: date, end: date) -> str:
+    """Compact range: `2–15 Dec 2026`, `28 Nov – 11 Dec 2026`, `28 Dec 2026 – 10 Jan 2027`."""
+    if start == end:
+        return format_date(start)
+    if (start.year, start.month) == (end.year, end.month):
+        return f"{start.day}–{format_date(end)}"
+    if start.year == end.year:
+        return f"{start.day} {_MONTHS[start.month - 1]} – {format_date(end)}"
+    return f"{format_date(start)} – {format_date(end)}"

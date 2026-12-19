@@ -1,0 +1,17 @@
+Subject: [Warning] Campaign X: clicks 80% below normal
+
+WARNING ●  ·  Décor Store  ·  Campaign X
+
+Clicks fell to 2 for Campaign X on 16 Dec 2026, 80% below the 14-day average (10).
+
+What to check: Check whether ads are still running, whether bids or budget were lowered, and whether targeting was narrowed.
+
+View alert:            https://app.example/alerts/5d2b0c1e-0000-4000-8000-000000000001
+View campaign chart:   https://app.example/campaigns/c9e0-0001?metric=cost
+Mute this campaign:    https://app.example/campaigns/c9e0-0001?mute=1
+
+Details
+Compared with 14 days (2–15 Dec 2026) · average 10 · typical variation 1 · z-score −5.0 (alerts start at 3.0) · method: average and standard deviation
+
+You get this email because email alerts are on for Décor Store.
+Change alert settings: https://app.example/settings

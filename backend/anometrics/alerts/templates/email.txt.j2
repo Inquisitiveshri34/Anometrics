@@ -1,0 +1,22 @@
+{{ severity_label|upper }} {{ severity_icon }}  ·  {{ account }}  ·  {{ campaign }}
+
+{{ headline }}
+
+What to check: {{ what_to_check }}
+
+{% if other_lines %}
+Other changes the same day:
+{% for line in other_lines %}
+• {{ line }}
+{% endfor %}
+
+{% endif %}
+View alert:            {{ links.alert_url }}
+View campaign chart:   {{ links.campaign_url }}
+Mute this campaign:    {{ links.mute_url }}
+
+Details
+{{ details }}
+
+You get this email because email alerts are on for {{ account }}.
+Change alert settings: {{ links.settings_url }}

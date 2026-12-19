@@ -1,0 +1,17 @@
+Subject: [Warning] Campaign X: cost per click up to ₹30.00
+
+WARNING ●  ·  Décor Store  ·  Campaign X
+
+Each click cost more than usual for Campaign X on 16 Dec 2026: cost per click rose to ₹30.00 from a usual ₹10.00.
+
+What to check: Check bid or bidding-strategy changes and whether competition is higher (for example, a sale season).
+
+View alert:            https://app.example/alerts/5d2b0c1e-0000-4000-8000-000000000001
+View campaign chart:   https://app.example/campaigns/c9e0-0001?metric=cost
+Mute this campaign:    https://app.example/campaigns/c9e0-0001?mute=1
+
+Details
+Compared with 14 days (2–15 Dec 2026) · average ₹10.00 · typical variation ₹1.00 · z-score 5.0 (alerts start at 3.0) · method: average and standard deviation
+
+You get this email because email alerts are on for Décor Store.
+Change alert settings: https://app.example/settings
