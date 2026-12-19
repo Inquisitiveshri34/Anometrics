@@ -96,17 +96,56 @@ def cli(db: Engine) -> Callable[..., Any]:
     return invoke
 
 
-# --- API client (added in PR-11; PR-17 adds authentication inside ApiClient) -----------------
+# --- API client (PR-11, authentication added in PR-17) ---------------------------------------
 from fastapi.testclient import TestClient as _TestClient  # noqa: E402
+
+TEST_USER_EMAIL = "tester@example.com"
+TEST_USER_PASSWORD = "tester-password-123"
 
 
 class ApiClient:
-    """Thin wrapper that prefixes /api/v1. PR-17 makes it log in automatically."""
+    """Prefixes /api/v1 and logs in as an admin test user linked to every account."""
 
-    def __init__(self, client: _TestClient) -> None:
+    def __init__(self, client: _TestClient, engine: Engine) -> None:
         self.client = client
+        self.engine = engine
+        self._token: str | None = None
 
-    def request(self, method: str, path: str, **kwargs: Any) -> Any:
+    def _ensure_user(self) -> None:
+        from anometrics.core.security import hash_password
+
+        with self.engine.begin() as conn:
+            conn.execute(
+                _text(
+                    "INSERT INTO users (email, password_hash, is_admin) VALUES (:e, :h, true) "
+                    "ON CONFLICT DO NOTHING"
+                ),
+                {"e": TEST_USER_EMAIL, "h": hash_password(TEST_USER_PASSWORD)},
+            )
+            conn.execute(
+                _text(
+                    "INSERT INTO user_accounts (user_id, account_id) "
+                    "SELECT u.id, a.id FROM users u CROSS JOIN accounts a WHERE u.email = :e "
+                    "ON CONFLICT DO NOTHING"
+                ),
+                {"e": TEST_USER_EMAIL},
+            )
+
+    def _login(self) -> None:
+        response = self.client.post(
+            "/api/v1/auth/login", json={"email": TEST_USER_EMAIL, "password": TEST_USER_PASSWORD}
+        )
+        assert response.status_code == 200, response.text
+        self._token = response.json()["access_token"]
+
+    def request(self, method: str, path: str, *, auth: bool = True, **kwargs: Any) -> Any:
+        if auth:
+            self._ensure_user()
+            if self._token is None:
+                self._login()
+            headers = dict(kwargs.pop("headers", None) or {})
+            headers.setdefault("Authorization", f"Bearer {self._token}")
+            kwargs["headers"] = headers
         return self.client.request(method, "/api/v1" + path, **kwargs)
 
     def get(self, path: str, **kwargs: Any) -> Any:
@@ -131,4 +170,4 @@ def api(db: Engine) -> Iterator[ApiClient]:
     from anometrics.main import create_app
 
     with _TestClient(create_app()) as test_client:
-        yield ApiClient(test_client)
+        yield ApiClient(test_client, db)
