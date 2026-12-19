@@ -30,6 +30,7 @@
               <th scope="col">Direction</th>
               <th scope="col" class="num">Observed</th>
               <th scope="col" class="num">Usual</th>
+              <th scope="col" class="num">Spread</th>
               <th scope="col" class="num">Change</th>
               <th scope="col" class="num">Z-score</th>
               <th scope="col">Compared with</th>
@@ -54,6 +55,11 @@
                 <td>{{ row.direction }}</td>
                 <td class="num">{{ row.observed }}</td>
                 <td class="num">{{ row.usual }}</td>
+                <td class="num">
+                  <span [attr.title]="row.rawSpread ? 'Raw spread: ' + row.rawSpread : null">{{
+                    row.spread
+                  }}</span>
+                </td>
                 <td class="num">{{ row.change }}</td>
                 <td class="num">{{ row.zScore }}</td>
                 <td>{{ row.window }}</td>

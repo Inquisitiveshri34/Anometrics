@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -11,12 +18,19 @@ import {
   startWith,
   switchMap,
 } from 'rxjs';
-import { type AlertDetail, ApiClient, type Metric, type Series } from '../../core/api/api-client';
+import { AccountContext } from '../../core/account-context';
+import {
+  type AlertDetail,
+  ApiClient,
+  type Campaign,
+  type Metric,
+  type Series,
+} from '../../core/api/api-client';
 import { SeverityBadge } from '../../shared/components/severity-badge/severity-badge';
 import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { rangeEndingAt } from '../../shared/date-range';
-import { formatDay } from '../../shared/format';
-import { METRICS, RANGE_DAYS } from '../campaign/campaign-page';
+import { formatAxisValue, formatDay, formatSeriesValue } from '../../shared/format';
+import { METRICS, RANGE_DAYS, metricLabel, metricUnit } from '../../shared/metrics';
 import { statusLabel } from './alert-filters';
 
 /** Days shown after the alert day, so the chart shows what happened next. */
@@ -38,10 +52,6 @@ function load<T>(source: Observable<T>): Observable<Block<T>> {
     catchError(() => of<Block<T>>({ status: 'error', data: null })),
     startWith<Block<T>>(LOADING),
   );
-}
-
-function metricLabel(metric: string): string {
-  return METRICS.find((m) => m.value === metric)?.label ?? metric;
 }
 
 function sentence(text: string): string {
@@ -82,6 +92,9 @@ export interface AnomalyRow {
   observed: string;
   usual: string;
   change: string;
+  spread: string;
+  /** The raw spread, only when it differs from the one the z-score used. */
+  rawSpread: string | null;
   zScore: string;
   window: string;
   baselineDays: number;
@@ -110,6 +123,7 @@ export class AlertDetailPage {
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly context = inject(AccountContext);
 
   protected readonly formatDay = formatDay;
   protected readonly statusLabel = statusLabel;
@@ -126,22 +140,45 @@ export class AlertDetailPage {
   protected readonly alert = computed(() => this.block().data);
   protected readonly failed = computed(() => this.block().status === 'error');
 
-  protected readonly anomalies = computed<AnomalyRow[]>(() =>
-    (this.alert()?.anomalies ?? []).map((a) => ({
+  /** Only needed for the currency of money amounts. */
+  private readonly campaign = toSignal(
+    toObservable(this.alert).pipe(
+      filter((alert): alert is AlertDetail => alert !== null),
+      switchMap((alert) =>
+        this.api.getCampaign(alert.campaign.id).pipe(catchError(() => of(null))),
+      ),
+    ),
+    { initialValue: null as Campaign | null },
+  );
+
+  protected readonly anomalies = computed<AnomalyRow[]>(() => {
+    const currency = this.campaign()?.currency_code ?? null;
+    const spread = (metric: string, value: number): string => {
+      const unit = metricUnit(metric);
+      // A money amount cannot be written without its currency, so wait for the campaign.
+      if (unit === 'currency' && currency === null) return '…';
+      // Whole currency units like the baseline, but keep the decimals of a small amount.
+      return unit === 'currency' && Math.abs(value) >= 10
+        ? formatAxisValue(unit, currency ?? '', value)
+        : formatSeriesValue(unit, currency ?? '', value);
+    };
+    return (this.alert()?.anomalies ?? []).map((a) => ({
       metric: a.metric,
       metricLabel: metricLabel(a.metric),
       direction: a.direction,
       observed: a.observed_display,
       usual: a.baseline_display,
       change: change(a.ratio),
+      spread: spread(a.metric, a.spread_effective),
+      rawSpread: a.spread === a.spread_effective ? null : spread(a.metric, a.spread),
       zScore: a.z_score.toFixed(1),
       window: `${formatDay(a.window_start)} – ${formatDay(a.window_end)}`,
       baselineDays: a.baseline_days,
       method: a.method,
       severity: a.severity,
       retracted: a.status !== 'active',
-    })),
-  );
+    }));
+  });
 
   protected readonly events = computed<EventRow[]>(() =>
     (this.alert()?.events ?? []).map((e) => ({
@@ -196,6 +233,18 @@ export class AlertDetailPage {
   );
   protected readonly series = computed(() => this.seriesBlock().data);
   protected readonly seriesError = computed(() => this.seriesBlock().status === 'error');
+
+  constructor() {
+    // The alert belongs to one account: show it in the switcher and the URL (once per alert), so
+    // the header and the Overview link match. The user can still switch afterwards.
+    let syncedFor: string | null = null;
+    effect(() => {
+      const alert = this.alert();
+      if (!alert || syncedFor === alert.id) return;
+      syncedFor = alert.id;
+      untracked(() => this.context.select(alert.account.id, { replaceUrl: true }));
+    });
+  }
 
   protected openAlert(id: string): void {
     if (id !== this.alertId()) void this.router.navigate(['/alerts', id]);

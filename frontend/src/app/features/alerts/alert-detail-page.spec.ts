@@ -108,6 +108,18 @@ async function setup(url = `/alerts/${ID}`) {
   return { http, harness, settle, router: TestBed.inject(Router) };
 }
 
+const CAMPAIGN = {
+  id: 'c1',
+  account_id: 'acc-1',
+  account_name: 'Décor Store',
+  currency_code: 'INR',
+};
+
+/** Answers the campaign lookup that gives the currency for money amounts. */
+function answerCampaign(http: HttpTestingController) {
+  http.expectOne('/api/v1/campaigns/c1').flush(CAMPAIGN);
+}
+
 const el = (root: HTMLElement, id: string) => root.querySelector(`[data-testid="${id}"]`)!;
 
 describe('AlertDetailPage', () => {
@@ -132,6 +144,8 @@ describe('AlertDetailPage', () => {
     const { http, harness, settle } = await setup();
     http.expectOne(`/api/v1/alerts/${ID}`).flush(DETAIL);
     await settle();
+    answerCampaign(http);
+    await settle();
     const root = harness.routeNativeElement as HTMLElement;
     const rows = Array.from(root.querySelectorAll('[data-testid="alert-anomaly-row"]'));
     expect(rows.map((r) => r.getAttribute('data-metric'))).toEqual(['cost', 'clicks']);
@@ -145,6 +159,7 @@ describe('AlertDetailPage', () => {
       'spike',
       '₹12,400',
       '₹3,880',
+      '₹420',
       '3.2× (+220%)',
       '20.3',
       '11 Jan 2026 – 24 Jan 2026',
@@ -157,6 +172,7 @@ describe('AlertDetailPage', () => {
       'drop',
       '40',
       '100',
+      '5',
       '0.4× (−60%)',
       '-12.0',
       '11 Jan 2026 – 24 Jan 2026',
@@ -164,6 +180,36 @@ describe('AlertDetailPage', () => {
       'mad',
       '● Warning',
     ]);
+  });
+
+  it('shows the spread the z-score used, with the raw spread in a tooltip when it differs', async () => {
+    const { http, harness, settle } = await setup();
+    const floored = {
+      ...DETAIL,
+      anomalies: [
+        { ...DETAIL.anomalies[0], spread: 100, spread_effective: 420 },
+        DETAIL.anomalies[1],
+      ],
+    };
+    http.expectOne(`/api/v1/alerts/${ID}`).flush(floored);
+    await settle();
+    answerCampaign(http);
+    await settle();
+    const root = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('thead')!.textContent).toContain('Spread');
+    const rows = root.querySelectorAll('[data-testid="alert-anomaly-row"]');
+    const first = rows[0].querySelector('td:nth-of-type(4) span')!;
+    expect(first.textContent!.trim()).toBe('₹420');
+    expect(first.getAttribute('title')).toBe('Raw spread: ₹100');
+    const second = rows[1].querySelector('td:nth-of-type(4) span')!;
+    expect(second.getAttribute('title')).toBeNull();
+  });
+
+  it("shows the alert's account in the header switcher and the URL", async () => {
+    const { http, settle, router } = await setup();
+    http.expectOne(`/api/v1/alerts/${ID}`).flush(DETAIL);
+    await settle();
+    expect(router.parseUrl(router.url).queryParams['account']).toBe('acc-1');
   });
 
   it('shows "—" for the change when the usual value was zero', async () => {

@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { ALL_ACCOUNTS, AccountContext } from '../../core/account-context';
-import { METRICS } from '../campaign/campaign-page';
+import { METRICS } from '../../shared/metrics';
 
 export interface Option {
   value: string;
