@@ -8,7 +8,7 @@
 | Version | 0.1 (draft) |
 | Author | Diya Shrivastava |
 | Last updated | 2026-12-17 |
-| Code | `backend/anometrics/detect/` (pure functions, no I/O) |
+| Code | `backend/anometrics/detect/` (pure functions, no I/O): [`types.py`](../../backend/anometrics/detect/types.py), [`metrics.py`](../../backend/anometrics/detect/metrics.py), [`baseline.py`](../../backend/anometrics/detect/baseline.py), [`scoring.py`](../../backend/anometrics/detect/scoring.py) |
 | Related | [functional-requirements FR-07 – FR-09, FR-18](../requirements/functional-requirements.md#e3--detection) · [alert-message-spec](alert-message-spec.md) · [dataset-manifest-spec](../data/dataset-manifest-spec.md) · [decision-log D1–D5, D13, D15](../planning/decision-log.md) |
 
 ---
@@ -93,6 +93,8 @@ ScoreResult
 
 ### 4.1 Algorithm
 
+Implemented by `select_baseline` in [`baseline.py`](../../backend/anometrics/detect/baseline.py); metric values (§3.2) by `value` in [`metrics.py`](../../backend/anometrics/detect/metrics.py).
+
 ```text
 function select_baseline(series, metric, target_date, flagged, W, min_history, max_excluded):
     candidates = days d in series with target_date − 2W ≤ d < target_date, newest first
@@ -127,6 +129,8 @@ If a campaign's spend genuinely doubles and stays there (a planned budget increa
 
 ### 5.1 Formulas
 
+Implemented by `centre_and_spread`, `spread_floor` and `score_value` in [`scoring.py`](../../backend/anometrics/detect/scoring.py); constants and defaults live in [`types.py`](../../backend/anometrics/detect/types.py).
+
 For the chosen window values x₁…xₙ and the target value x:
 
 | Quantity | `zscore` method | `mad` method |
@@ -151,6 +155,8 @@ For the chosen window values x₁…xₙ and the target value x:
 | cvr | 0.002 | |
 | cpc | 0.05 × baseline (relative floor dominates) | |
 | cpa | 0.05 × baseline | |
+
+**Zero effective spread is "missing".** `cpc` and `cpa` have no absolute floor, so when the baseline is 0 the effective spread is 0 and z would be infinite. A z-score is stored `NOT NULL` and returned as JSON, so it can never be `inf` or `nan`. Like an undefined ratio (§3.2), such a value is **missing**: `score_value` returns `None`, the value is not scored and cannot be flagged. Nothing is lost: a zero `cpc` baseline means zero cost, and `cost` has an absolute floor (1 currency unit), so the change is still caught on `cost`. The same applies to empty or non-finite inputs.
 
 ### 5.3 Flagging rule
 

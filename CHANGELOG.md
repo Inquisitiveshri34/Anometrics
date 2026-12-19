@@ -14,3 +14,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dataset manifest validation and CSV source
 - Ingest job with idempotent upsert, lookback, gap-fill and run log
 - Synthetic data generator with anomaly injection and labels
+- Pure detection core: baseline selection and scoring
