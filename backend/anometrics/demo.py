@@ -196,10 +196,15 @@ def seed_e2e(
         _generate(manifest_path)
     reset_dataset(engine, manifest_path)
     seed_e2e_users(engine, password)
+
+    def after_first_day() -> None:
+        link_e2e_users(engine)
+        set_e2e_recipients(engine)
+
     return seed_demo(
         manifest_path,
         engine,
         until=until,
         on_day=on_day,
-        after_first_day=lambda: (link_e2e_users(engine), set_e2e_recipients(engine)),
+        after_first_day=after_first_day,
     )
