@@ -39,7 +39,7 @@ Scores below are **after** planned mitigations are in place ("residual"), with t
 | --- | --- | --- | --- | --- | --- |
 | **5** | | R7 | | | |
 | **4** | | | R10, R13 | R16 | |
-| **3** | | R9, R15 | R2, R4, R6, R11, R12, R17 | R3, R14 | R1 |
+| **3** | | R9, R15 | R2, R4, R6, R11, R12, R17, R19 | R3, R14 | R1 |
 | **2** | | | R8, R18 | R5 | |
 | **1** | | | | | |
 
@@ -57,6 +57,7 @@ Scores below are **after** planned mitigations are in place ("residual"), with t
 | **R5** | **Small campaigns** produce noisy ratios | Detection | 4×3 = 12 | 4×2 = **8** | Alerts on campaigns with < 30 clicks/day | Minimum-volume rules (D4); `synthetic_small_v1` | Raise thresholds; hide ratio checks for small campaigns entirely | Open |
 | **R6** | **Alert floods** when metrics move together or on persistent changes | Product | 4×3 = 12 | 3×3 = **9** | > 3 alerts/day for one campaign in replay; repeated alerts after a level shift | Grouping (D9); exclusion cap; mute (FR-21); severity-increase-only re-notify | Daily digest email option | Open |
 | **R14** | **Synthetic data is too easy**, making evaluation look better than reality | Evaluation | 4×3 = 12 | 4×3 = **12** | Near-perfect scores on `synthetic_v1` | Multiple synthetic sets with seasonality, small volumes, shifts, gradual drift; public dataset if available (OD5); report limitations honestly | State clearly in the report and README that results are on synthetic data | Open |
+| **R19** | **False critical alerts from conversion-ratio metrics** (`cpa`, `cvr`) when conversions are low: ordinary count noise gives a large z-score and a critical severity | Detection | 4×3 = 12 | 3×3 = **9** | Critical `cpa`/`cvr` alerts on campaigns with no planted anomaly in replay (3 of 8 critical alerts on `synthetic_mini`); user false-positive marks on CPA alerts | Alerts are grouped (D9); minimum-volume rules (D4); decision OD6 to be settled with per-metric precision from the PR-25 evaluation | Cap `cpa`/`cvr` severity at warning, or raise `min_conversions` (OD6 options a, d) | Open (see OD6) |
 
 ### Technical risks
 
@@ -110,3 +111,4 @@ Scores below are **after** planned mitigations are in place ("residual"), with t
 | Date | Change |
 | --- | --- |
 | 2026-12-17 | Register created from `02-project-description.md` §8; added R11–R18; scored all risks |
+| 2026-12-19 | Added R19 (false critical alerts from conversion-ratio metrics; see decision OD6) |

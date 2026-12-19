@@ -379,6 +379,7 @@ That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad dat
 | **Correlated metrics** | Cost, clicks and CPC move together | Grouped into one alert (FR-19) | Root-cause ordering |
 | **Many checks** | False alarms add up | Threshold 3, volume rules, evaluation | Per-campaign adaptive thresholds |
 | **Very new campaigns** | No detection for 7 days | Clear UI state | Borrow a prior from similar campaigns |
+| **Conversion ratios at low counts** | `cpa`/`cvr` can be critical on ordinary count noise (3 of 8 critical alerts on `synthetic_mini`) | Open decision [OD6](../planning/decision-log.md#od6--severity-of-conversion-ratio-metrics-cpa-cvr-at-low-conversion-counts-decide-in-pr-25), risk R19 | Decided with PR-25 per-metric precision |
 | **Not a cause finder** | Says *what* changed, not *why* | "What to check" hints | v2 root-cause features |
 
 ---
