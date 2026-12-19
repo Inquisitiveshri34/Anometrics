@@ -1,0 +1,153 @@
+# Main synthetic evaluation and demo set. Immutable once results are published from it:
+# any change means a new dataset_id (see docs/data/dataset-manifest-spec.md §9).
+schema_version: 1
+dataset_id: synthetic_v1
+title: Synthetic campaigns v1 (main evaluation set)
+description: 3 accounts, 12 campaigns, 120 days with weekly seasonality and 15 planted anomalies of all 9 types.
+source: synthetic
+licence:
+  name: generated
+  url: null
+  allows_redistribution: true
+  notes: Created by `anometrics data generate`
+file:
+  path: ../raw/synthetic_v1.csv
+  format: csv
+  delimiter: ","
+  encoding: utf-8
+  header: true
+checksum_sha256: "3107b5cb74fd2938d4f036fa497b19e4abd7dc49b14657d30ea0beca1e4e0f97"
+date_range:
+  start: 2026-01-01
+  end: 2026-04-30
+timezone: Asia/Kolkata
+currency: INR
+money_unit: units
+column_map:
+  metric_date: date
+  account_external_id: account
+  campaign_external_id: campaign
+  campaign_name: campaign_name
+  campaign_status: campaign_status
+  impressions: impr
+  clicks: clicks
+  cost: spend
+  conversions: conv
+  conversion_value: revenue
+accounts:
+  - code: ACC1
+    name: Décor Store
+  - code: ACC2
+    name: Client B Fitness
+  - code: ACC3
+    name: Client C Travel
+generator:
+  seed: 42
+  days: 120
+  weekday_multipliers: [1.0, 1.02, 1.03, 1.0, 0.97, 0.85, 0.80]
+  lag_profile: [0.70, 0.20, 0.07, 0.03]
+  profiles:
+    search_large:
+      base_impressions: 20000
+      trend_pct_per_30d: 2
+      noise_cv: 0.08
+      base_ctr: 0.03
+      base_cpc: 9.5
+      cpc_noise_sd: 0.06
+      base_cvr: 0.03
+      avg_order_value: 1800
+      daily_budget: 8000
+    search_mid:
+      base_impressions: 12000
+      trend_pct_per_30d: 3
+      noise_cv: 0.12
+      base_ctr: 0.035
+      base_cpc: 9.5
+      cpc_noise_sd: 0.08
+      base_cvr: 0.03
+      avg_order_value: 1800
+      daily_budget: 4000
+    display_small:
+      base_impressions: 30000
+      trend_pct_per_30d: 0
+      noise_cv: 0.18
+      base_ctr: 0.004
+      base_cpc: 6.0
+      cpc_noise_sd: 0.12
+      base_cvr: 0.01
+      avg_order_value: 1500
+      daily_budget: 1200
+  accounts:
+    - code: ACC1
+      name: Décor Store
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C-01, name: Search - Brand, profile: search_mid}
+        - {code: C-02, name: Search - Categories, profile: search_large}
+        - {code: C-03, name: Campaign X, profile: search_mid}
+        - {code: C-04, name: Display - Remarketing, profile: display_small}
+    - code: ACC2
+      name: Client B Fitness
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C-05, name: Search - Memberships, profile: search_large}
+        - {code: C-06, name: Search - Trials, profile: search_large}
+        - {code: C-07, name: Search - Classes, profile: search_mid}
+        - {code: C-08, name: Display - Local, profile: display_small}
+    - code: ACC3
+      name: Client C Travel
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C-09, name: Search - Flights, profile: search_large}
+        - {code: C-10, name: Search - Hotels, profile: search_mid}
+        - {code: C-11, name: Search - Packages, profile: search_mid}
+        - {code: C-12, name: Display - Prospecting, profile: display_small}
+injected_anomalies:
+  - {id: A01, account: ACC1, campaign: C-03, type: budget_spike, start: 2026-02-14,
+     params: {factor: 3.2}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Budget typo}
+  - {id: A02, account: ACC1, campaign: C-01, type: zero_out, start: 2026-03-02, duration_days: 3,
+     expected_metrics: [conversions], expected_severity: critical,
+     note: Tag removed in a site deploy}
+  - {id: A03, account: ACC1, campaign: C-03, type: cpc_spike, start: 2026-04-05,
+     params: {factor: 2.0}, expected_metrics: [cpc, cost], expected_severity: warning,
+     note: Bid change}
+  - {id: A04, account: ACC1, campaign: C-02, type: traffic_junk, start: 2026-02-24,
+     params: {factor: 3.0}, expected_metrics: [clicks, cvr], expected_severity: warning,
+     note: Invalid traffic burst}
+  - {id: A05, account: ACC1, campaign: C-02, type: ctr_drop, start: 2026-03-20, duration_days: 2,
+     params: {factor_impr: 2.5}, expected_metrics: [impressions, ctr], expected_severity: warning,
+     note: Targeting expanded to a broad audience}
+  - {id: A06, account: ACC1, campaign: C-01, type: conv_drop, start: 2026-04-12, duration_days: 2,
+     params: {factor: 0.3}, expected_metrics: [conversions, cvr, cpa],
+     expected_severity: critical, note: Checkout problem}
+  - {id: A07, account: ACC2, campaign: C-06, type: delivery_stop, start: 2026-03-24,
+     params: {factor: 0.03}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Campaign paused by mistake}
+  - {id: A08, account: ACC2, campaign: C-07, type: level_shift, start: 2026-03-05,
+     params: {factor: 2.0}, expected_metrics: [cost], expected_severity: warning,
+     note: Planned budget doubling (not a problem)}
+  - {id: A09, account: ACC2, campaign: C-08, type: gradual_drift, start: 2026-04-01,
+     duration_days: 14, params: {pct_total: 60}, expected_metrics: [cpc],
+     expected_severity: warning, note: Rising competition}
+  - {id: A10, account: ACC2, campaign: C-05, type: traffic_junk, start: 2026-04-22,
+     params: {factor: 3.0}, expected_metrics: [clicks, cvr], expected_severity: warning,
+     note: Invalid traffic burst}
+  - {id: A11, account: ACC3, campaign: C-09, type: budget_spike, start: 2026-03-12,
+     params: {factor: 2.8}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Budget typo}
+  - {id: A12, account: ACC3, campaign: C-10, type: cpc_spike, start: 2026-02-20,
+     params: {factor: 2.5}, expected_metrics: [cpc, cost], expected_severity: warning,
+     note: Bid change}
+  - {id: A13, account: ACC3, campaign: C-11, type: zero_out, start: 2026-04-14, duration_days: 2,
+     expected_metrics: [conversions], expected_severity: critical, note: Tag broken}
+  - {id: A14, account: ACC3, campaign: C-09, type: delivery_stop, start: 2026-04-20,
+     duration_days: 2, params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Budget exhausted early}
+  - {id: A15, account: ACC3, campaign: C-12, type: ctr_drop, start: 2026-03-30,
+     params: {factor_impr: 3.0}, expected_metrics: [impressions, ctr],
+     expected_severity: warning, note: Placement change widened reach}
+labels_file: ../labels/synthetic_v1.labels.csv

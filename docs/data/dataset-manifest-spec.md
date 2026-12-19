@@ -141,7 +141,17 @@ date_format: "%Y-%m-%d"
 5. Apply injected anomalies (§6) in the order listed
 6. Apply the lag profile to produce **as-of snapshots**: when the loader replays day *D*, conversions for days *D−k* show only the share revealed by then
 
-Step 6 is stored as extra columns `conv_revealed_d0…d3` in the CSV so that replay is deterministic; the loader picks the right one for the `--as-of` date.
+Step 6 is stored as four extra columns in the CSV so that replay is deterministic; the loader picks the right one for the `--as-of` date:
+
+| Column | Meaning |
+| --- | --- |
+| `conv_revealed_d0` | Conversions visible on the morning after the metric date (`--as-of` = date + 1) |
+| `conv_revealed_d1` / `conv_revealed_d2` | Visible 1 and 2 days later |
+| `conv_revealed_d3` | Final value (3 or more days later); always equals the `conversions` column |
+
+Values are cumulative (`d0 ≤ d1 ≤ d2 ≤ d3`), written with 2 decimals; `d0…d2` are `conversions × cumulative share` of `lag_profile`, `d3` is exact. A `lag_profile` shorter than 4 entries reveals everything by its last entry; more than 4 entries is rejected.
+
+**Output format.** Rows are sorted by account, campaign, date. Columns follow `column_map` order (`date`, account, campaign, name, status, impressions, clicks, cost, conversions, value) followed by the four `conv_revealed_d*` columns. Impressions, clicks and conversions are integers; money has 2 decimals (or whole micros when `money_unit: micros`); lines end in `\n`. `anometrics data generate` creates the `file.path` and `labels_file` folders, then replaces the `checksum_sha256` line of the manifest in place, so comments and key order are untouched. Randomness comes only from `numpy.random.Generator(PCG64(seed))`, drawn campaign by campaign in manifest order.
 
 ---
 
@@ -174,7 +184,14 @@ Step 6 is stored as extra columns `conv_revealed_d0…d3` in the CSV so that rep
 | `conv_drop` | F6 checkout issue (partial) | Multiply conversions by `factor` (< 1) | `factor` | conversions, cvr, cpa |
 | `delivery_stop` | F7 paused/budget exhausted | Multiply impressions, clicks, cost, conversions by `factor` (≈ 0–0.1) | `factor` | cost, clicks, impressions |
 | `level_shift` | Planned budget change (not a problem) | Multiply volume metrics by `factor` from `start` onward | `factor` | cost (first days only) — used to test fade-out |
-| `gradual_drift` | F8 rising competition | CPC rises linearly by `pct_total` over `duration_days` | `pct_total` | cpc (may be missed; measures limits) |
+| `gradual_drift` | F8 rising competition | CPC rises linearly by `pct_total` **percent** over `duration_days` (day *i* of *n*: × (1 + pct_total/100 × i/n)) | `pct_total` | cpc (may be missed; measures limits) |
+
+### 6.2a Details fixed by the generator
+
+- Injection runs **after** the budget cap, so spikes are not clipped. Clicks never exceed impressions.
+- `budget_spike`, `delivery_stop` and `level_shift` scale impressions, clicks, cost, conversions and conversion value together. `conv_drop` scales conversions and their value. `zero_out` zeroes conversions and value (and every `conv_revealed_d*`). `traffic_junk` changes only clicks; `ctr_drop` only impressions; `cpc_spike` and `gradual_drift` only cost.
+- A missing or non-numeric required `params` entry is an error (`GENERATOR_INVALID`), never a silent default.
+- `level_shift` has no end: its label's `end_date` is the last day of the dataset (the evaluator counts only the first 2 days, §7.2).
 
 ### 6.3 Example
 

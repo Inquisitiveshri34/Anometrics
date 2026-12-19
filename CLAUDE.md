@@ -93,7 +93,7 @@ Tests drive the system through this CLI, so names and options must match exactly
 | `version` | — | PR-02 |
 | `db upgrade` / `db downgrade REV` | — | PR-04 |
 | `data validate MANIFEST` | — | PR-05 |
-| `data generate MANIFEST` | `--today DATE` (rolling manifests) | PR-07 |
+| `data generate MANIFEST` | `--today DATE` (rolling manifests) | PR-24 |
 | `ingest` | `--source dataset\|google_ads`, `--manifest PATH`, `--account EXTERNAL_ID`, `--as-of DATE`, `--from DATE`, `--to DATE` | PR-06 |
 | `detect` | `--as-of DATE`, `--account EXTERNAL_ID` | PR-10 |
 | `pipeline` | `--source dataset\|google_ads\|all`, `--manifest PATH`, `--as-of DATE` | PR-10 |

@@ -83,6 +83,26 @@ def data_validate(
         typer.echo(f"WARNING: CSV columns ignored (not in column_map): {', '.join(extras)}")
 
 
+@data_app.command("generate")
+def data_generate(
+    manifest: Annotated[Path, typer.Argument(help="Path to a synthetic dataset manifest (YAML).")],
+) -> None:
+    """Generate the CSV and labels of a synthetic MANIFEST and write its checksum back."""
+    from anometrics.datagen.generator import generate, read_manifest
+    from anometrics.datagen.writer import write_dataset
+
+    try:
+        dataset = generate(read_manifest(manifest))
+        result = write_dataset(dataset, manifest)
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"dataset:   {dataset.dataset_id}")
+    typer.echo(f"rows:      {result.rows}")
+    typer.echo(f"anomalies: {result.anomalies}")
+    typer.echo(f"checksum:  {result.checksum}")
+
+
 def _parse_date(option: str, value: str | None) -> date | None:
     if value is None:
         return None
