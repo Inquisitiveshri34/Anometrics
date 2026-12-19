@@ -78,3 +78,21 @@ def test_cost_minimum_is_stored_as_micros_in_history(api, account_id):
     assert (item["field"], item["old_value"], item["new_value"]) == (
         "min_cost_micros", 1000000, 2500000)  # fmt: skip
     assert api.get(f"/accounts/{account_id}/settings").json()["min_volume"]["cost"] == 2.5
+
+
+def test_recipients_use_real_email_validation(api, account_id):
+    url = f"/accounts/{account_id}/settings"
+    bad = {
+        **BODY,
+        "channels": {**BODY["channels"], "email_recipients": ["meera@example.com", "meera@"]},
+    }
+    response = api.put(url, json=bad)
+    assert response.status_code == 422
+    assert [e["field"] for e in response.json()["errors"]] == ["channels.email_recipients.1"]
+
+    good = {
+        **BODY,
+        "channels": {**BODY["channels"], "email_recipients": ["meera.k+alerts@example.com"]},
+    }
+    assert api.put(url, json=good).status_code == 200
+    assert api.get(url).json()["channels"]["email_recipients"] == ["meera.k+alerts@example.com"]

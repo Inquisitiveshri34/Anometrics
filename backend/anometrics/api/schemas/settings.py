@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
 from anometrics.api.schemas.common import StrictRequest
 
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _MAX_RECIPIENTS = 10
 
 
@@ -37,18 +35,14 @@ class Channels(StrictRequest):
     in_app: bool
     email: bool
     email_min_severity: Literal["info", "warning", "critical"]
-    email_recipients: list[str]
+    email_recipients: list[EmailStr]
 
     @field_validator("email_recipients")
     @classmethod
     def _recipients(cls, value: list[str]) -> list[str]:
         if len(value) > _MAX_RECIPIENTS:
             raise _fail(f"Use at most {_MAX_RECIPIENTS} recipients")
-        cleaned = [item.strip() for item in value]
-        for item in cleaned:
-            if not _EMAIL.match(item):
-                raise _fail(f"{item} is not a valid email address")
-        return list(dict.fromkeys(cleaned))
+        return list(dict.fromkeys(value))
 
 
 class SettingsIn(StrictRequest):
