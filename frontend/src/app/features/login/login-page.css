@@ -1,0 +1,55 @@
+:host {
+  display: block;
+}
+
+.login {
+  max-width: 24rem;
+  margin: var(--space-12) auto 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 var(--space-6);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+label {
+  font-weight: 600;
+}
+
+input {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-muted);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.error {
+  min-height: 1.5em;
+  margin: 0 0 var(--space-3);
+  color: var(--color-critical);
+}
+
+button {
+  padding: var(--space-2) var(--space-6);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-accent);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
