@@ -1,0 +1,25 @@
+import { TestBed } from '@angular/core/testing';
+import { TOAST_LIFETIME_MS, ToastService } from './toast-service';
+
+describe('ToastService', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('auto-dismisses after six seconds', () => {
+    const toasts = TestBed.inject(ToastService);
+    toasts.show('hello');
+    expect(toasts.toasts()).toHaveLength(1);
+    vi.advanceTimersByTime(TOAST_LIFETIME_MS - 1);
+    expect(toasts.toasts()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(toasts.toasts()).toHaveLength(0);
+  });
+
+  it('dismisses one toast by id', () => {
+    const toasts = TestBed.inject(ToastService);
+    toasts.show('a');
+    toasts.show('b');
+    toasts.dismiss(toasts.toasts()[0].id);
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['b']);
+  });
+});
