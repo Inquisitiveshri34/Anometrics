@@ -100,7 +100,7 @@ export class OverviewPage {
               this.api.getAlerts({
                 account_id: [id],
                 status: ['open'],
-                sort: '-created_at',
+                sort: '-metric_date',
                 page_size: 5,
               }),
             )
