@@ -50,7 +50,7 @@ target-version = "py312"
 # The locked acceptance tests and the prescribed conftest are copied verbatim from the
 # PR brief and must not be reformatted or edited, so they are exempt from format/UP017.
 [tool.ruff.format]
-exclude = ["tests/conftest.py", "tests/acceptance/*", "tests/helpers/db.py", "tests/helpers/datasets.py"]
+exclude = ["tests/conftest.py", "tests/acceptance/*", "tests/helpers/db.py", "tests/helpers/datasets.py", "tests/helpers/mini.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "N"]
@@ -60,6 +60,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "N"]
 "tests/conftest.py" = ["I001"]
 "tests/helpers/db.py" = ["SIM105"]
 "tests/helpers/datasets.py" = ["E501", "I001", "UP017"]
+"tests/helpers/mini.py" = ["E501", "I001"]
 
 [tool.mypy]
 python_version = "3.12"
