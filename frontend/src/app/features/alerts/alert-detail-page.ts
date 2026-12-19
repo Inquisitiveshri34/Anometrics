@@ -123,6 +123,64 @@ export interface EventRow {
   note: string | null;
 }
 
+export interface DeliveryRow {
+  channel: 'in_app' | 'email';
+  /** "Email sent to m***@example.com", "Email not delivered", "Email not sent". */
+  text: string;
+  state: 'ok' | 'failed' | 'none';
+}
+
+interface NotificationLike {
+  channel: string;
+  recipient: string;
+  status: string;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** One line per channel: what happened to the notification(s) of this alert. */
+export function deliveryRows(notifications: readonly NotificationLike[]): DeliveryRow[] {
+  const rows: DeliveryRow[] = [];
+
+  const inApp = notifications.filter((n) => n.channel === 'in_app');
+  const inAppSent = inApp.filter((n) => n.status === 'sent').length;
+  if (inAppSent > 0) {
+    rows.push({
+      channel: 'in_app',
+      text: `In-app: sent to ${plural(inAppSent, 'person', 'people')}`,
+      state: 'ok',
+    });
+  } else if (inApp.some((n) => n.status === 'skipped_muted')) {
+    rows.push({ channel: 'in_app', text: 'In-app: not sent (campaign muted)', state: 'none' });
+  } else {
+    rows.push({ channel: 'in_app', text: 'In-app: not sent', state: 'none' });
+  }
+
+  const email = notifications.filter((n) => n.channel === 'email');
+  const sent = email.filter((n) => n.status === 'sent');
+  const failed = email.filter((n) => n.status === 'failed');
+  if (failed.length > 0) {
+    const detail =
+      sent.length > 0
+        ? ` to ${plural(failed.length, 'recipient', 'recipients')} (${failed.map((n) => n.recipient).join(', ')})`
+        : '';
+    rows.push({ channel: 'email', text: `Email not delivered${detail}`, state: 'failed' });
+  } else if (sent.length > 0) {
+    rows.push({
+      channel: 'email',
+      text: `Email sent to ${sent.map((n) => n.recipient).join(', ')}`,
+      state: 'ok',
+    });
+  } else if (email.some((n) => n.status === 'skipped_muted')) {
+    rows.push({ channel: 'email', text: 'Email not sent (campaign muted)', state: 'none' });
+  } else {
+    rows.push({ channel: 'email', text: 'Email not sent', state: 'none' });
+  }
+  return rows;
+}
+
 @Component({
   selector: 'app-alert-detail-page',
   imports: [NotFound, SeverityBadge, TrendChart, RouterLink, AlertStatusActions, MuteDialog],
@@ -196,6 +254,10 @@ export class AlertDetailPage {
       retracted: a.status !== 'active',
     }));
   });
+
+  protected readonly deliveries = computed<DeliveryRow[]>(() =>
+    deliveryRows(this.alert()?.notifications ?? []),
+  );
 
   protected readonly events = computed<EventRow[]>(() =>
     (this.alert()?.events ?? []).map((e) => ({

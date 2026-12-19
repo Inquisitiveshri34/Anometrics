@@ -37,6 +37,20 @@
       <p data-testid="alert-what-to-check">{{ a.what_to_check }}</p>
     </section>
 
+    <section aria-labelledby="delivery-title">
+      <h2 id="delivery-title">Delivery</h2>
+      <ul class="delivery" data-testid="delivery-status">
+        @for (row of deliveries(); track row.channel) {
+          <li [attr.data-channel]="row.channel" [attr.data-state]="row.state">
+            @if (row.state === 'failed') {
+              <span aria-hidden="true">▲ </span>
+            }
+            {{ row.text }}
+          </li>
+        }
+      </ul>
+    </section>
+
     <section aria-labelledby="anomalies-title">
       <h2 id="anomalies-title">What was unusual</h2>
       <div class="scroll" tabindex="0" role="region" aria-label="Unusual metrics">
