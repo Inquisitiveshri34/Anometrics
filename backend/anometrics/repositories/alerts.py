@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -226,3 +228,216 @@ def _attach(session: Session, alert_id: uuid.UUID, active: list[ActiveAnomaly]) 
             text("UPDATE anomalies SET alert_id = :alert WHERE id = ANY(:ids)"),
             {"alert": alert_id, "ids": stray},
         )
+
+
+# -- Reads for the alert API (database-design §6.3) ----------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class AlertRow:
+    id: uuid.UUID
+    account_id: uuid.UUID
+    account_name: str
+    currency_code: str
+    campaign_id: uuid.UUID
+    campaign_name: str
+    metric_date: date
+    severity: str
+    status: str
+    headline: str
+    what_to_check: str
+    anomaly_count: int
+    is_muted: bool
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class AnomalyRow:
+    metric: str
+    direction: str
+    rule: str
+    method: str
+    observed: float
+    baseline: float
+    spread: float
+    spread_effective: float
+    z_score: float
+    ratio: float | None
+    threshold: float
+    window_start: date
+    window_end: date
+    baseline_days: int
+    severity: str
+    status: str
+
+
+@dataclass(frozen=True, slots=True)
+class EventRow:
+    event_type: str
+    created_at: datetime
+    user_email: str | None
+    from_value: str | None
+    to_value: str | None
+    note: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class NotificationRow:
+    channel: str
+    recipient: str
+    user_email: str | None
+    status: str
+    sent_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class AlertFilters:
+    account_ids: Sequence[uuid.UUID] = ()
+    campaign_id: uuid.UUID | None = None
+    metrics: Sequence[str] = ()
+    severities: Sequence[str] = ()
+    statuses: Sequence[str] = ()  # empty: every status except `retracted`
+    start: date | None = None
+    end: date | None = None
+    muted: bool | None = None
+
+
+# Sort keys are whitelisted: the value is spliced into the SQL, never taken from the caller.
+_SORTS = {
+    "-metric_date": "a.metric_date DESC, a.created_at DESC, a.id",
+    "severity": (
+        "CASE a.severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, "
+        "a.created_at DESC, a.id"
+    ),
+    "-created_at": "a.created_at DESC, a.id",
+}
+
+_ALERT_SELECT = (
+    "SELECT a.id, a.account_id, acc.name, acc.currency_code, a.campaign_id, c.name, "
+    "  a.metric_date, a.severity, a.status, a.headline, a.what_to_check, "
+    "  (SELECT count(*) FROM anomalies n WHERE n.alert_id = a.id AND n.status = 'active'), "
+    "  a.is_muted, a.created_at "
+    "FROM alerts a "
+    "JOIN accounts acc ON acc.id = a.account_id "
+    "JOIN campaigns c ON c.id = a.campaign_id "
+)
+
+
+def _filter_sql(scope: Sequence[uuid.UUID], filters: AlertFilters) -> tuple[str, dict[str, Any]]:
+    clauses = ["a.account_id = ANY(:scope)"]
+    params: dict[str, Any] = {"scope": list(scope)}
+    if filters.account_ids:
+        clauses.append("a.account_id = ANY(:account_ids)")
+        params["account_ids"] = list(filters.account_ids)
+    if filters.campaign_id is not None:
+        clauses.append("a.campaign_id = :campaign_id")
+        params["campaign_id"] = filters.campaign_id
+    if filters.metrics:
+        clauses.append(
+            "EXISTS (SELECT 1 FROM anomalies m WHERE m.alert_id = a.id "
+            "AND m.status = 'active' AND m.metric = ANY(:metrics))"
+        )
+        params["metrics"] = list(filters.metrics)
+    if filters.severities:
+        clauses.append("a.severity = ANY(:severities)")
+        params["severities"] = list(filters.severities)
+    if filters.statuses:
+        clauses.append("a.status = ANY(:statuses)")
+        params["statuses"] = list(filters.statuses)
+    else:
+        clauses.append("a.status <> 'retracted'")
+    if filters.start is not None:
+        clauses.append("a.metric_date >= :start")
+        params["start"] = filters.start
+    if filters.end is not None:
+        clauses.append("a.metric_date <= :end")
+        params["end"] = filters.end
+    if filters.muted is not None:
+        clauses.append("a.is_muted = :muted")
+        params["muted"] = filters.muted
+    return " WHERE " + " AND ".join(clauses), params
+
+
+def list_alerts(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    filters: AlertFilters,
+    sort: str,
+    *,
+    limit: int,
+    offset: int,
+) -> tuple[list[AlertRow], int]:
+    where, params = _filter_sql(scope, filters)
+    total = session.execute(text("SELECT count(*) FROM alerts a" + where), params).scalar_one()
+    rows = session.execute(
+        text(_ALERT_SELECT + where + " ORDER BY " + _SORTS[sort] + " LIMIT :limit OFFSET :offset"),
+        {**params, "limit": limit, "offset": offset},
+    ).all()
+    return [AlertRow(*row) for row in rows], int(total)
+
+
+def get_alert(session: Session, scope: Sequence[uuid.UUID], alert_id: uuid.UUID) -> AlertRow | None:
+    row = session.execute(
+        text(_ALERT_SELECT + "WHERE a.id = :id AND a.account_id = ANY(:scope)"),
+        {"id": alert_id, "scope": list(scope)},
+    ).first()
+    return AlertRow(*row) if row else None
+
+
+def load_anomalies(session: Session, alert_id: uuid.UUID) -> list[AnomalyRow]:
+    """Active anomalies first, then retracted ones; each group in metric order."""
+    rows = session.execute(
+        text(
+            "SELECT metric, direction, rule, method, observed, baseline, spread, spread_effective, "
+            "  z_score, ratio, threshold, window_start, window_end, baseline_days, severity, "
+            "  status "
+            "FROM anomalies WHERE alert_id = :id "
+            "ORDER BY (status = 'active') DESC, metric"
+        ),
+        {"id": alert_id},
+    ).all()
+    return [
+        AnomalyRow(
+            metric=row[0],
+            direction=row[1],
+            rule=row[2],
+            method=row[3],
+            observed=float(row[4]),
+            baseline=float(row[5]),
+            spread=float(row[6]),
+            spread_effective=float(row[7]),
+            z_score=float(row[8]),
+            ratio=None if row[9] is None else float(row[9]),
+            threshold=float(row[10]),
+            window_start=row[11],
+            window_end=row[12],
+            baseline_days=int(row[13]),
+            severity=row[14],
+            status=row[15],
+        )
+        for row in rows
+    ]
+
+
+def load_events(session: Session, alert_id: uuid.UUID) -> list[EventRow]:
+    rows = session.execute(
+        text(
+            "SELECT e.event_type, e.created_at, u.email, e.from_value, e.to_value, e.note "
+            "FROM alert_events e LEFT JOIN users u ON u.id = e.user_id "
+            "WHERE e.alert_id = :id ORDER BY e.created_at, e.id"
+        ),
+        {"id": alert_id},
+    ).all()
+    return [EventRow(*row) for row in rows]
+
+
+def load_notifications(session: Session, alert_id: uuid.UUID) -> list[NotificationRow]:
+    rows = session.execute(
+        text(
+            "SELECT n.channel, n.recipient, u.email, n.status, n.sent_at "
+            "FROM notifications n LEFT JOIN users u ON u.id = n.user_id "
+            "WHERE n.alert_id = :id ORDER BY n.created_at, n.id"
+        ),
+        {"id": alert_id},
+    ).all()
+    return [NotificationRow(*row) for row in rows]
