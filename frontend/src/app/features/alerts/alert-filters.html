@@ -1,0 +1,67 @@
+<form class="filters" aria-label="Filter alerts" (submit)="$event.preventDefault()">
+  <div class="field">
+    <label for="filter-account">Account</label>
+    <select id="filter-account" data-testid="filter-account" (change)="chooseAccount($event)">
+      <option value="" [selected]="account() === ''">All accounts</option>
+      @for (a of context.accounts(); track a.id) {
+        <option [value]="a.id" [selected]="a.id === account()">{{ a.name }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-severity">Severity</label>
+    <select
+      id="filter-severity"
+      data-testid="filter-severity"
+      (change)="choose('severity', $event)"
+    >
+      @for (o of severities; track o.value) {
+        <option [value]="o.value" [selected]="o.value === severity()">{{ o.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-status">Status</label>
+    <select id="filter-status" data-testid="filter-status" (change)="choose('status', $event)">
+      @for (o of statuses; track o.value) {
+        <option [value]="o.value" [selected]="o.value === status()">{{ o.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-metric">Metric</label>
+    <select id="filter-metric" data-testid="filter-metric" (change)="choose('metric', $event)">
+      @for (o of metrics; track o.value) {
+        <option [value]="o.value" [selected]="o.value === metric()">{{ o.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-from">From</label>
+    <input
+      id="filter-from"
+      type="date"
+      data-testid="filter-from"
+      [value]="from()"
+      (input)="typeDate('from', $event)"
+    />
+  </div>
+  <div class="field">
+    <label for="filter-to">To</label>
+    <input
+      id="filter-to"
+      type="date"
+      data-testid="filter-to"
+      [value]="to()"
+      (input)="typeDate('to', $event)"
+    />
+  </div>
+  <div class="field">
+    <label for="sort-select">Sort</label>
+    <select id="sort-select" data-testid="sort-select" (change)="chooseSort($event)">
+      @for (o of sorts; track o.value) {
+        <option [value]="o.value" [selected]="o.value === sort()">{{ o.label }}</option>
+      }
+    </select>
+  </div>
+</form>

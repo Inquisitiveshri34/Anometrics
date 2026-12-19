@@ -1,0 +1,78 @@
+<div data-testid="alerts-page">
+  <h1>Alerts</h1>
+  <app-alert-filters />
+
+  @if (failed()) {
+    <p role="alert" class="error">Could not load the alerts. Try again later.</p>
+  }
+
+  <div class="scroll" tabindex="0" role="region" aria-label="Alerts">
+    <table data-testid="alert-table">
+      <thead>
+        <tr>
+          <th scope="col">Severity</th>
+          <th scope="col">Date</th>
+          <th scope="col">Account</th>
+          <th scope="col">Campaign</th>
+          <th scope="col">Headline</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (n of [1, 2, 3]; track n) {
+            <tr class="skeleton-row">
+              <td colspan="6"><div class="skeleton"></div></td>
+            </tr>
+          }
+        } @else {
+          @for (alert of alerts(); track alert.id) {
+            <tr
+              data-testid="alert-row"
+              [attr.data-severity]="alert.severity"
+              [attr.data-status]="alert.status"
+            >
+              <td><app-severity-badge [severity]="alert.severity" /></td>
+              <td class="nowrap">{{ formatDay(alert.metric_date) }}</td>
+              <td>{{ alert.account.name }}</td>
+              <td>{{ alert.campaign.name }}</td>
+              <td>
+                <a [routerLink]="['/alerts', alert.id]" data-testid="alert-link">{{
+                  alert.headline
+                }}</a>
+              </td>
+              <td>{{ statusLabel(alert.status) }}</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (!loading() && !failed() && alerts().length === 0) {
+    <app-empty-state
+      title="No alerts match"
+      message="Try removing a filter, or widening the dates."
+    />
+  }
+
+  <nav class="pager" aria-label="Pages">
+    <button
+      type="button"
+      data-testid="page-prev"
+      [disabled]="page() <= 1"
+      (click)="goTo(page() - 1)"
+    >
+      Previous
+    </button>
+    <span data-testid="page-info" aria-live="polite">Page {{ page() }} of {{ pageCount() }}</span>
+    <button
+      type="button"
+      data-testid="page-next"
+      [disabled]="page() >= pageCount()"
+      (click)="goTo(page() + 1)"
+    >
+      Next
+    </button>
+  </nav>
+</div>

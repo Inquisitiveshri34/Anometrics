@@ -18,15 +18,8 @@ export const routes: Routes = [
           import('./features/campaign/campaign.routes').then((m) => m.CAMPAIGN_ROUTES),
       },
       {
-        path: 'alerts/:id',
-        loadComponent: () =>
-          import('./features/alerts/alerts-placeholder').then((m) => m.AlertsPlaceholder),
-      },
-      {
         path: 'alerts',
-        data: { allowAll: true },
-        loadComponent: () =>
-          import('./features/alerts/alerts-placeholder').then((m) => m.AlertsPlaceholder),
+        loadChildren: () => import('./features/alerts/alerts.routes').then((m) => m.ALERTS_ROUTES),
       },
     ],
   },
