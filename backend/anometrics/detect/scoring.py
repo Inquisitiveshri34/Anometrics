@@ -1,0 +1,62 @@
+"""Centre, spread, floor and score (detection-method §5)."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+
+from anometrics.detect.types import (
+    ABSOLUTE_FLOORS,
+    MAD_SCALE,
+    RELATIVE_FLOOR,
+    Direction,
+    Method,
+    Metric,
+)
+
+
+def centre_and_spread(values: Sequence[float], method: Method) -> tuple[float, float]:
+    """Return (centre, spread): mean/sample SD, or median/scaled MAD."""
+    arr = np.asarray(values, dtype=float)
+    if method is Method.ZSCORE:
+        spread = float(np.std(arr, ddof=1)) if arr.size >= 2 else 0.0
+        return float(np.mean(arr)), spread
+    median = float(np.median(arr))
+    return median, MAD_SCALE * float(np.median(np.abs(arr - median)))
+
+
+def spread_floor(metric: Metric, centre: float) -> float:
+    return max(RELATIVE_FLOOR * abs(centre), ABSOLUTE_FLOORS[metric])
+
+
+@dataclass(frozen=True, slots=True)
+class Score:
+    observed: float
+    baseline: float
+    spread: float
+    spread_effective: float
+    z: float
+    ratio: float | None  # observed / baseline; None when baseline == 0
+    direction: Direction  # SPIKE if observed > baseline else DROP
+
+
+def score_value(
+    observed: float, window_values: Sequence[float], metric: Metric, method: Method
+) -> Score:
+    baseline, spread = centre_and_spread(window_values, method)
+    effective = max(spread, spread_floor(metric, baseline))
+    diff = observed - baseline
+    # effective can only be 0 for cpc/cpa with a zero baseline
+    z = diff / effective if effective > 0 else math.copysign(math.inf, diff) if diff else 0.0
+    return Score(
+        observed=observed,
+        baseline=baseline,
+        spread=spread,
+        spread_effective=effective,
+        z=z,
+        ratio=None if baseline == 0 else observed / baseline,
+        direction=Direction.SPIKE if observed > baseline else Direction.DROP,
+    )
