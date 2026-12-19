@@ -1,2 +1,45 @@
-<h1>Overview</h1>
-<app-empty-state title="Coming soon" message="KPIs and trends will appear here." />
+<div class="page-head">
+  <h1>Overview</h1>
+  <div class="range">
+    <label for="range-select">Period</label>
+    <select id="range-select" data-testid="range-select" (change)="chooseRange($event)">
+      @for (option of rangeOptions; track option) {
+        <option [value]="option" [selected]="option === days()">Last {{ option }} days</option>
+      }
+    </select>
+  </div>
+</div>
+
+@if (noData()) {
+  <app-empty-state
+    title="No data yet"
+    message="This account has no metrics yet. They will appear after the first import."
+  />
+} @else {
+  @if (kpiError()) {
+    <p role="alert" class="error">Could not load the KPIs. Try again later.</p>
+  }
+  <div class="kpis">
+    @for (key of kpiOrder; track key; let i = $index) {
+      <app-kpi-card
+        [attr.data-testid]="'kpi-card-' + key"
+        [label]="labels[key]"
+        [kpi]="kpis()[i]"
+        [loading]="kpiLoading()"
+        [periodDays]="days()"
+      />
+    }
+  </div>
+
+  <h2>Campaigns</h2>
+  @if (campaignsError()) {
+    <p role="alert" class="error">Could not load the campaigns. Try again later.</p>
+  }
+  <app-campaign-table [campaigns]="campaigns()" [loading]="campaignsLoading()" />
+
+  @if (alertsError()) {
+    <p role="alert" class="error">Could not load the alerts. Try again later.</p>
+  } @else {
+    <app-latest-alerts [alerts]="alerts()" [loading]="alertsLoading()" />
+  }
+}

@@ -9,8 +9,8 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'overview' },
       {
         path: 'overview',
-        loadComponent: () =>
-          import('./features/overview/overview-page').then((m) => m.OverviewPage),
+        loadChildren: () =>
+          import('./features/overview/overview.routes').then((m) => m.OVERVIEW_ROUTES),
       },
       {
         path: 'alerts',

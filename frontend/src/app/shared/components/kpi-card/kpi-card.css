@@ -1,0 +1,43 @@
+.card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.value {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.change {
+  margin: var(--space-2) 0 0;
+  font-size: 0.875rem;
+}
+.good {
+  color: var(--color-good);
+}
+.bad {
+  color: var(--color-critical);
+}
+.none {
+  color: var(--color-muted);
+}
+.skeleton {
+  border-radius: 4px;
+  background: var(--color-skeleton);
+}
+.value-skeleton {
+  height: 2rem;
+  width: 60%;
+}
+.change-skeleton {
+  height: 1rem;
+  width: 85%;
+  margin-top: var(--space-3);
+}

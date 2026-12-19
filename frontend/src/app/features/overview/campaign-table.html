@@ -1,0 +1,58 @@
+<div class="scroll" tabindex="0" role="region" aria-label="Campaigns">
+  <table data-testid="campaign-table">
+    <thead>
+      <tr>
+        @for (column of columns; track column.key) {
+          <th scope="col" [attr.aria-sort]="ariaSort(column.key)">
+            <button
+              type="button"
+              [attr.data-testid]="'campaign-sort-' + column.key"
+              (click)="sortBy(column.key)"
+            >
+              {{ column.label }}
+              <span aria-hidden="true">{{
+                ariaSort(column.key) === 'ascending'
+                  ? '↑'
+                  : ariaSort(column.key) === 'descending'
+                    ? '↓'
+                    : ''
+              }}</span>
+            </button>
+          </th>
+          @if (column.key === 'name') {
+            <th scope="col">Status</th>
+          }
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @if (loading()) {
+        @for (n of [1, 2, 3]; track n) {
+          <tr class="skeleton-row">
+            <td colspan="7"><div class="skeleton"></div></td>
+          </tr>
+        }
+      } @else {
+        @for (row of rows(); track row.id) {
+          <tr data-testid="campaign-row">
+            <td>
+              <a [routerLink]="['/campaigns', row.id]" data-testid="campaign-link">{{
+                row.name
+              }}</a>
+            </td>
+            <td>{{ row.status }}</td>
+            <td class="num">{{ row.cost_display }}</td>
+            <td class="num">{{ row.clicks }}</td>
+            <td class="num">{{ row.conversions }}</td>
+            <td class="num">{{ row.cpa_display }}</td>
+            <td>{{ alertsText(row) }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" data-testid="campaign-empty">No campaigns for this account.</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
