@@ -37,6 +37,9 @@ test-int:
 test: test-unit test-int
 
 up:
+	@# Create the volume mount point as the current user; if Docker creates it on Linux it is root-owned
+	@# and a later host-side `npm ci` fails with EACCES.
+	mkdir -p frontend/node_modules
 	docker compose up -d --build
 
 down:
