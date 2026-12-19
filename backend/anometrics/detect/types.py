@@ -28,6 +28,18 @@ class Method(StrEnum):
     MAD = "mad"
 
 
+class Severity(StrEnum):
+    INFO = "info"
+    WARNING = "warning"
+    CRITICAL = "critical"
+
+
+class Rule(StrEnum):
+    ZSCORE = "zscore"
+    MAD = "mad"
+    ZERO_CONVERSION = "zero_conversion"
+
+
 class SkipReason(StrEnum):
     INSUFFICIENT_HISTORY = "INSUFFICIENT_HISTORY"
     LOW_VOLUME = "LOW_VOLUME"
@@ -73,6 +85,46 @@ class CampaignActivity:
             and (self.inactive_from is None or day < self.inactive_from)
         )
 
+
+@dataclass(frozen=True, slots=True)
+class Anomaly:
+    metric: Metric
+    day: date
+    direction: Direction
+    rule: Rule
+    method: Method
+    observed: float
+    baseline: float
+    spread: float
+    spread_effective: float
+    z_score: float
+    ratio: float | None
+    threshold: float
+    window_start: date
+    window_end: date
+    baseline_days: int
+    severity: Severity
+
+
+@dataclass(frozen=True, slots=True)
+class Targets:
+    metric_targets: tuple[tuple[Metric, date], ...]
+    zero_conversion_dates: tuple[date, ...]
+
+
+@dataclass
+class ScoreResult:
+    anomalies: list[Anomaly]
+    retractions: list[tuple[Metric, date]]
+    skips: list[tuple[Metric, date, SkipReason]]
+
+
+VOLUME_METRICS = (Metric.COST, Metric.CLICKS, Metric.IMPRESSIONS, Metric.CTR, Metric.CPC)
+CONVERSION_METRICS = (Metric.CONVERSIONS, Metric.CVR, Metric.CPA)
+CRITICAL_Z = 6.0
+CRITICAL_SPIKE_RATIO = 3.0
+CRITICAL_DROP_RATIO = 0.2
+RATIO_CRITICAL_METRICS = (Metric.COST, Metric.CLICKS, Metric.IMPRESSIONS, Metric.CONVERSIONS)
 
 MAX_EXCLUDED = 3
 RELATIVE_FLOOR = 0.05
