@@ -5,11 +5,10 @@
       End mute
     </button>
   </p>
-} @else {
-  <button type="button" data-testid="mute-button" aria-haspopup="dialog" (click)="openDialog()">
-    Mute this campaign
-  </button>
 }
+<button type="button" data-testid="mute-button" aria-haspopup="dialog" (click)="openDialog()">
+  {{ label() ? 'Change mute' : 'Mute this campaign' }}
+</button>
 @if (open()) {
   <div
     class="dialog"

@@ -67,7 +67,7 @@ describe('MuteDialog', () => {
 
     expect(byId('muted-label')?.textContent).toContain('Muted until 29 Jan 2026');
     expect(byId('mute-end')).not.toBeNull();
-    expect(byId('mute-button')).toBeNull();
+    expect(byId('mute-button')?.textContent).toContain('Change mute');
     expect(fixture.componentInstance.changes()).toBe(1);
   });
 
@@ -80,6 +80,6 @@ describe('MuteDialog', () => {
     req.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
     expect(byId('muted-label')).toBeNull();
-    expect(byId('mute-button')).not.toBeNull();
+    expect(byId('mute-button')?.textContent).toContain('Mute this campaign');
   });
 });
