@@ -40,7 +40,7 @@ up:
 	@# Create the volume mount point as the current user; if Docker creates it on Linux it is root-owned
 	@# and a later host-side `npm ci` fails with EACCES.
 	mkdir -p frontend/node_modules
-	docker compose up -d --build
+	docker compose up -d --build --renew-anon-volumes
 
 down:
 	docker compose down

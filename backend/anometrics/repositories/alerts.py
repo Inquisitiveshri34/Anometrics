@@ -441,3 +441,8 @@ def load_notifications(session: Session, alert_id: uuid.UUID) -> list[Notificati
         {"id": alert_id},
     ).all()
     return [NotificationRow(*row) for row in rows]
+
+
+def count_all(session: Session) -> int:
+    """Number of rows in `alerts`, whatever their state."""
+    return int(session.execute(text("SELECT count(*) FROM alerts")).scalar_one())
