@@ -78,12 +78,12 @@ Validation errors (422) fill `errors` with field-level messages:
 
 | Status | Used for | `code` examples |
 | --- | --- | --- |
-| 400 | Malformed request (bad JSON, bad date format) | `BAD_REQUEST` |
+| 400 | Malformed JSON request body | `BAD_REQUEST` |
 | 401 | Missing/expired/invalid token; bad refresh token | `UNAUTHENTICATED`, `TOKEN_EXPIRED` |
 | 403 | Logged in but not admin on `/admin/*` | `FORBIDDEN` |
 | 404 | Not found **or** outside scope | `NOT_FOUND` |
 | 409 | State conflict | `INVALID_STATUS_TRANSITION`, `JOB_ALREADY_RUNNING` |
-| 422 | Field validation | `VALIDATION_FAILED` |
+| 422 | Field validation, including bad query or path parameters (e.g. a malformed date or UUID) | `VALIDATION_FAILED` |
 | 429 | Login lockout | `TOO_MANY_ATTEMPTS` |
 | 500 | Unexpected error (details only in logs) | `INTERNAL_ERROR` |
 | 503 | Database unavailable (`/ready`) | `NOT_READY` |
@@ -211,7 +211,24 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 ```
 (Example values are illustrative.) `from`/`to` default to the last 7 complete days in the account's time zone. `is_good` lets the UI colour changes correctly (higher CPA is bad, higher clicks is good).
 
-**`GET /accounts/{account_id}/campaigns?from=…&to=…&status=ENABLED`** → items with `id, name, status, cost, clicks, conversions, cpa, open_alerts, muted_until`.
+**`GET /accounts/{account_id}/campaigns?from=…&to=…&status=ENABLED`** → paginated envelope (§5) of campaigns, highest spend first, with period totals. `from`/`to` default like the KPIs; `status` is one of `ENABLED`, `PAUSED`, `REMOVED`, `UNKNOWN`. Campaigns with no data in the period are listed with zero totals.
+
+```json
+{
+  "id": "c9e…", "name": "Search - Brand", "status": "ENABLED",
+  "cost": 12400.0, "cost_display": "₹12,400",
+  "clicks": 980, "conversions": 21.0,
+  "cpa": 590.5, "cpa_display": "₹591",
+  "open_alerts": { "critical": 1, "warning": 0, "info": 0 },
+  "muted_until": null
+}
+```
+
+`cpa` is `null` (display `"—"`) without conversions. `open_alerts` counts the campaign's alerts with status `open`, by severity, like the account-level field. `muted_until` is always `null` until mutes arrive (PR-18).
+
+**`GET /campaigns/{campaign_id}`** → `id, account_id, account_name, name, status, channel_type, first_active_date, currency_code, time_zone, open_alerts, muted_until`.
+
+**Ranges and implementation notes (PR-11).** `from`/`to` are `YYYY-MM-DD`; a bad date, `from` after `to`, or a range over 400 days is a `422 VALIDATION_FAILED` (bad query or path parameters are always `422`; `400` is only for a malformed JSON body). A missing `to` is the last complete day in the account's time zone, a missing `from` is 7 days earlier (90 for series). KPI sums are taken in SQL and ratios come from the sums; a period with no rows at all gives `value: null` / `"—"` rather than zero. `change_pct` is `null` when the previous value is `0` or `null`. `is_good` is true when the change is zero or unknown, or points the good way (more clicks, conversions and CTR; less spend and CPA). Until authentication arrives (PR-17) a temporary scope returns every active account, and the API refuses to start with `ANOMETRICS_ENV=cloud`.
 
 ### 6.4 Campaign series
 
@@ -247,7 +264,7 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 }
 ```
 
-`metric` ∈ `cost, clicks, impressions, ctr, cpc, conversions, cvr, cpa`. Baseline and band are computed with the **same** `detect` library the job uses (so the chart and alerts always agree), using the account's current settings; points with insufficient history have `baseline: null`. Maximum range 400 days.
+`metric` ∈ `cost, clicks, impressions, ctr, cpc, conversions, cvr, cpa` (anything else is `422`). `unit` is `currency` (cost, cpc, cpa), `ratio` (ctr, cvr) or `count`. Days with no stored data are left out; `anomaly` is the **active** anomaly of that metric on that day (retracted ones are not shown), and `band_low`/`band_high` are `baseline ∓ threshold × spread_effective` without clamping at zero. Baseline and band are computed with the **same** `detect` library the job uses (so the chart and alerts always agree), using the account's current settings; points with insufficient history have `baseline: null`. Maximum range 400 days.
 
 ### 6.5 Alerts
 

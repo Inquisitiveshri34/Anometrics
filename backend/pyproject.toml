@@ -103,6 +103,8 @@ name = "API does not reach repositories or sources directly"
 type = "forbidden"
 source_modules = ["anometrics.api"]
 forbidden_modules = ["anometrics.repositories", "anometrics.sources"]
+# Reaching them through services/jobs is the intended path (api -> services -> repositories).
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Core imports nothing else from anometrics"

@@ -33,6 +33,7 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         request_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
         clear_context()
         bind_context(request_id=request_id)
+        request.state.request_id = request_id
         started = time.perf_counter()
         status = 500
         try:

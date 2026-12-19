@@ -22,3 +22,12 @@ def prepare_mini(tmp_path: Path) -> Path:
     result = CliRunner().invoke(app, ["data", "generate", str(manifest)])
     assert result.exit_code == 0, result.output
     return manifest
+
+
+def quick_seed(cli, tmp_path: Path) -> Path:
+    """Load all of synthetic_mini and run detection only on the four planted dates (fast)."""
+    manifest = prepare_mini(tmp_path)
+    cli("pipeline", "--source", "dataset", "--manifest", manifest, "--as-of", "2026-02-15")
+    for run_date in ("2026-01-26", "2026-01-31", "2026-02-05", "2026-02-10"):
+        cli("detect", "--as-of", run_date)
+    return manifest

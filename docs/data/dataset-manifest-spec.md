@@ -151,6 +151,8 @@ Step 6 is stored as four extra columns in the CSV so that replay is deterministi
 
 Values are cumulative (`d0 ≤ d1 ≤ d2 ≤ d3`), written with 2 decimals; `d0…d2` are `conversions × cumulative share` of `lag_profile`, `d3` is exact. A `lag_profile` shorter than 4 entries reveals everything by its last entry; more than 4 entries is rejected.
 
+> **Note — DB vs CSV.** The default 3-day lookback re-fetches lags 0–2 only, so ingest last sees a day at its `d2` snapshot; the `d3` tail (3% for `[0.70, 0.20, 0.07, 0.03]`) is outside the lookback by design. Stored conversions for settled days are therefore about 97% of the CSV's final `conversions` column, and the most recent days are lower still. Expect this gap when comparing the database with the CSV. Conversion value has no snapshots and matches the CSV exactly. See decision D5.
+
 **Output format.** Rows are sorted by account, campaign, date. Columns follow `column_map` order (`date`, account, campaign, name, status, impressions, clicks, cost, conversions, value) followed by the four `conv_revealed_d*` columns. Impressions, clicks and conversions are integers; money has 2 decimals (or whole micros when `money_unit: micros`); lines end in `\n`. `anometrics data generate` creates the `file.path` and `labels_file` folders, then replaces the `checksum_sha256` line of the manifest in place, so comments and key order are untouched. Randomness comes only from `numpy.random.Generator(PCG64(seed))`, drawn campaign by campaign in manifest order.
 
 ---

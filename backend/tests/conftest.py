@@ -94,3 +94,41 @@ def cli(db: Engine) -> Callable[..., Any]:
         return result
 
     return invoke
+
+
+# --- API client (added in PR-11; PR-17 adds authentication inside ApiClient) -----------------
+from fastapi.testclient import TestClient as _TestClient  # noqa: E402
+
+
+class ApiClient:
+    """Thin wrapper that prefixes /api/v1. PR-17 makes it log in automatically."""
+
+    def __init__(self, client: _TestClient) -> None:
+        self.client = client
+
+    def request(self, method: str, path: str, **kwargs: Any) -> Any:
+        return self.client.request(method, "/api/v1" + path, **kwargs)
+
+    def get(self, path: str, **kwargs: Any) -> Any:
+        return self.request("GET", path, **kwargs)
+
+    def post(self, path: str, **kwargs: Any) -> Any:
+        return self.request("POST", path, **kwargs)
+
+    def put(self, path: str, **kwargs: Any) -> Any:
+        return self.request("PUT", path, **kwargs)
+
+    def patch(self, path: str, **kwargs: Any) -> Any:
+        return self.request("PATCH", path, **kwargs)
+
+    def delete(self, path: str, **kwargs: Any) -> Any:
+        return self.request("DELETE", path, **kwargs)
+
+
+@pytest.fixture
+def api(db: Engine) -> Iterator[ApiClient]:
+    reset_app_caches()
+    from anometrics.main import create_app
+
+    with _TestClient(create_app()) as test_client:
+        yield ApiClient(test_client)
