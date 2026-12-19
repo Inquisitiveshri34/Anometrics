@@ -18,12 +18,15 @@ export class AccountContext {
   private readonly router = inject(Router);
 
   private readonly loaded = signal(false);
+  private readonly failedToLoad = signal(false);
   private readonly list = signal<readonly Account[]>([]);
   private readonly urlAccount = signal<string | null>(null);
   private requested = false;
 
   /** Accounts sorted by name. */
   readonly accounts = this.list.asReadonly();
+  /** True when loading the accounts failed (the switcher then shows it is unavailable). */
+  readonly unavailable = this.failedToLoad.asReadonly();
   /** Whether the current route offers an "All accounts" choice. */
   readonly allowAll = signal(false);
 
@@ -56,10 +59,12 @@ export class AccountContext {
       next: (page) => {
         const sorted = [...page.items].sort((a, b) => a.name.localeCompare(b.name));
         this.list.set(sorted);
+        this.failedToLoad.set(false);
         this.loaded.set(true);
       },
       error: () => {
         // The error interceptor already told the user; allow a retry on the next load().
+        this.failedToLoad.set(true);
         this.requested = false;
       },
     });

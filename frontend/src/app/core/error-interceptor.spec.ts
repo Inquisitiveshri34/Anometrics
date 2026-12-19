@@ -38,13 +38,36 @@ describe('errorInterceptor', () => {
     expect(toasts.toasts().map((t) => t.message)).toEqual(['Server error']);
   });
 
-  it('falls back to a generic message', () => {
-    fail('not json');
+  it('shows the generic message for a non-JSON body', () => {
+    fail('<html>Bad Gateway</html>', 502);
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Something went wrong.']);
+  });
+
+  it('shows the generic message for an empty body', () => {
+    fail('', 503);
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Something went wrong.']);
+  });
+
+  it('shows the generic message when detail is blank and there is no title', () => {
     fail({ detail: '  ' });
-    expect(toasts.toasts().map((t) => t.message)).toEqual([
-      'Something went wrong.',
-      'Something went wrong.',
-    ]);
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Something went wrong.']);
+  });
+
+  it('shows the generic message for a JSON body that is not an object', () => {
+    fail('null');
+    fail('42', 500);
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Something went wrong.']);
+  });
+
+  it('shows the generic message for a network failure (status 0)', () => {
+    http.get('/x').subscribe({ error: () => undefined });
+    controller.expectOne('/x').error(new ProgressEvent('error'));
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Something went wrong.']);
+  });
+
+  it('parses a problem+json body delivered as text', () => {
+    fail('{"detail":"Readable detail."}', 500);
+    expect(toasts.toasts().map((t) => t.message)).toEqual(['Readable detail.']);
   });
 
   it('does not toast successful responses', () => {

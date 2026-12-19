@@ -42,6 +42,28 @@ describe('AccountContext', () => {
 
   afterEach(() => http.verify());
 
+  it('reports the accounts as unavailable when loading fails, and can retry', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    context = TestBed.inject(AccountContext);
+    http = TestBed.inject(HttpTestingController);
+    context.load();
+    http
+      .expectOne((r) => r.url === '/api/v1/accounts')
+      .flush('', { status: 502, statusText: 'Bad Gateway' });
+    expect(context.unavailable()).toBe(true);
+    expect(context.accounts()).toEqual([]);
+    expect(context.selectedAccountId()).toBeNull();
+
+    context.load();
+    http
+      .expectOne((r) => r.url === '/api/v1/accounts')
+      .flush({ items: accounts, page: 1, page_size: 100, total: 2 });
+    expect(context.unavailable()).toBe(false);
+    expect(context.accounts()).toHaveLength(2);
+  });
+
   it('sorts accounts by name and selects the first by default', async () => {
     await setup('/overview');
     expect(context.accounts().map((a) => a.name)).toEqual(['Alpha Store', 'Zebra Shop']);

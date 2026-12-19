@@ -5,7 +5,8 @@ export interface Toast {
   message: string;
 }
 
-export const TOAST_LIFETIME_MS = 6000;
+/** Long enough to read an error; toasts can also be dismissed by hand. */
+export const TOAST_LIFETIME_MS = 10_000;
 
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -14,6 +15,8 @@ export class ToastService {
   readonly toasts = this.queue.asReadonly();
 
   show(message: string): void {
+    // Several calls failing at once would otherwise stack identical messages.
+    if (this.queue().some((toast) => toast.message === message)) return;
     const id = this.nextId++;
     this.queue.update((toasts) => [...toasts, { id, message }]);
     setTimeout(() => this.dismiss(id), TOAST_LIFETIME_MS);
