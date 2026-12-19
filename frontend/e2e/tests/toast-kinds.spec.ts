@@ -27,7 +27,11 @@ test('an error toast keeps role=alert', async ({ page }) => {
       : route.continue(),
   );
   await page.getByTestId('settings-save').click();
-  const error = page.getByTestId('toast');
-  await expect(error).toContainText('Could not save the settings');
-  await expect(error).toHaveAttribute('role', 'alert');
+  // The error interceptor and the page each raise a toast; both are errors.
+  const toasts = page.getByTestId('toast');
+  await expect(toasts.filter({ hasText: 'Could not save the settings' })).toHaveAttribute(
+    'role',
+    'alert',
+  );
+  for (const toast of await toasts.all()) await expect(toast).toHaveAttribute('role', 'alert');
 });
