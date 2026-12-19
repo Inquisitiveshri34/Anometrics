@@ -83,7 +83,7 @@ def test_locked_account_does_not_block_the_next_run(db, sql, cli, tmp_path):
     assert freed.status == "succeeded"
 
 
-def test_muted_campaign_gets_muted_alerts_and_no_notifications(db, sql, cli, tmp_path):
+def test_muted_campaign_gets_muted_alerts_and_skipped_notifications(db, sql, cli, tmp_path):
     manifest = _spiky_manifest(tmp_path)
     cli("pipeline", "--source", "dataset", "--manifest", manifest, "--as-of", "2026-01-24")
     user = sql(
@@ -102,7 +102,9 @@ def test_muted_campaign_gets_muted_alerts_and_no_notifications(db, sql, cli, tmp
 
     alerts = sql("SELECT is_muted, severity FROM alerts WHERE metric_date = :d", d=SPIKE)
     assert len(alerts) == 1 and alerts[0]["is_muted"] is True
-    assert sql("SELECT count(*) AS n FROM notifications")[0]["n"] == 0
+    # PR-18: stored but never delivered, recorded as skipped_muted.
+    statuses = {row["status"] for row in sql("SELECT status FROM notifications")}
+    assert statuses == {"skipped_muted"}
 
 
 def test_expired_mute_does_not_silence_the_alert(db, sql, cli, tmp_path):

@@ -8,9 +8,16 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from anometrics.api.deps import ScopeDep, SessionDep
+from anometrics.api.deps import ClockDep, CurrentUserDep, ScopeDep, SessionDep
 from anometrics.api.pagination import Page, PageDep
-from anometrics.api.schemas.alerts import AlertDetail, AlertListItem
+from anometrics.api.schemas.alerts import (
+    AlertDetail,
+    AlertListItem,
+    BulkFailureOut,
+    BulkStatusRequest,
+    BulkStatusResponse,
+    StatusChangeRequest,
+)
 from anometrics.detect import Metric
 from anometrics.services import alerts as alerts_service
 from anometrics.services.alerts import AlertFilters
@@ -63,8 +70,40 @@ def list_alerts(
     )
 
 
+@router.post("/bulk-status", response_model=BulkStatusResponse)
+def bulk_status(
+    body: BulkStatusRequest,
+    session: SessionDep,
+    scope: ScopeDep,
+    user: CurrentUserDep,
+    clock: ClockDep,
+) -> BulkStatusResponse:
+    result = alerts_service.bulk_change_status(
+        session, scope, body.alert_ids, body.status, body.note, user_id=user.id, clock=clock
+    )
+    return BulkStatusResponse(
+        updated=result.updated,
+        failed=[BulkFailureOut(id=alert_id, code=code) for alert_id, code in result.failed],
+    )
+
+
 @router.get("/{alert_id}", response_model=AlertDetail)
 def get_alert(alert_id: uuid.UUID, session: SessionDep, scope: ScopeDep) -> AlertDetail:
     return AlertDetail.model_validate(
         alerts_service.get_alert(session, scope, alert_id), from_attributes=True
     )
+
+
+@router.patch("/{alert_id}", response_model=AlertDetail)
+def change_status(
+    alert_id: uuid.UUID,
+    body: StatusChangeRequest,
+    session: SessionDep,
+    scope: ScopeDep,
+    user: CurrentUserDep,
+    clock: ClockDep,
+) -> AlertDetail:
+    view = alerts_service.change_status(
+        session, scope, alert_id, body.status, body.note, user_id=user.id, clock=clock
+    )
+    return AlertDetail.model_validate(view, from_attributes=True)

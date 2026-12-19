@@ -5,19 +5,39 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from anometrics.alerts.workflow import can_transition
+from anometrics.core.clock import Clock
+from anometrics.core.errors import AnometricsError
 from anometrics.core.formatting import format_count, format_money, format_percent
 from anometrics.repositories import alerts as alerts_repo
+from anometrics.repositories import metrics as metrics_repo
+from anometrics.repositories import mutes as mutes_repo
+from anometrics.repositories import notifications as notifications_repo
 from anometrics.repositories.alerts import AlertFilters, AnomalyRow
 from anometrics.services.dashboard import NotFoundError
 
 _CURRENCY_METRICS = {"cost", "cpc", "cpa"}
 _RATIO_METRICS = {"ctr", "cvr"}
 
-__all__ = ["AlertFilters", "get_alert", "list_alerts", "mask_email"]
+__all__ = [
+    "AlertFilters",
+    "BulkResult",
+    "InvalidStatusTransitionError",
+    "bulk_change_status",
+    "end_mute",
+    "list_notifications",
+    "mark_notification_read",
+    "mute_campaign",
+    "unread_count",
+    "change_status",
+    "get_alert",
+    "list_alerts",
+    "mask_email",
+]
 
 
 # -- view models (plain data; the API layer maps them to response schemas) -----------------------
@@ -200,3 +220,164 @@ def get_alert(session: Session, scope: Sequence[uuid.UUID], alert_id: uuid.UUID)
             for n in alerts_repo.load_notifications(session, alert_id)
         ],
     )
+
+
+# -- status workflow (FR-11) ---------------------------------------------------------------------
+
+
+class InvalidStatusTransitionError(AnometricsError):
+    code = "INVALID_STATUS_TRANSITION"
+
+
+@dataclass(frozen=True, slots=True)
+class BulkResult:
+    updated: list[uuid.UUID]
+    failed: list[tuple[uuid.UUID, str]]
+
+
+def _apply_status(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    alert_id: uuid.UUID,
+    status: str,
+    note: str | None,
+    user_id: uuid.UUID,
+    clock: Clock,
+) -> None:
+    current = alerts_repo.lock_alert_status(session, scope, alert_id)
+    if current is None:
+        raise NotFoundError("alert")
+    if current.status == status:
+        return  # idempotent: the same target status changes nothing and adds no event
+    if not can_transition(current.status, status):
+        raise InvalidStatusTransitionError(
+            f"An alert that is {current.status.replace('_', ' ')} cannot become "
+            f"{status.replace('_', ' ')}."
+        )
+    alerts_repo.change_status(
+        session,
+        alert_id,
+        from_status=current.status,
+        to_status=status,
+        user_id=user_id,
+        note=note,
+        at=clock.now(),
+    )
+
+
+def change_status(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    alert_id: uuid.UUID,
+    status: str,
+    note: str | None,
+    *,
+    user_id: uuid.UUID,
+    clock: Clock,
+) -> AlertDetailView:
+    _apply_status(session, scope, alert_id, status, note, user_id, clock)
+    session.commit()
+    return get_alert(session, scope, alert_id)
+
+
+def bulk_change_status(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    alert_ids: Sequence[uuid.UUID],
+    status: str,
+    note: str | None,
+    *,
+    user_id: uuid.UUID,
+    clock: Clock,
+) -> BulkResult:
+    """Each alert is its own savepoint: one failure never blocks the others."""
+    updated: list[uuid.UUID] = []
+    failed: list[tuple[uuid.UUID, str]] = []
+    for alert_id in dict.fromkeys(alert_ids):
+        try:
+            with session.begin_nested():
+                _apply_status(session, scope, alert_id, status, note, user_id, clock)
+        except AnometricsError as exc:
+            failed.append((alert_id, exc.code))
+        else:
+            updated.append(alert_id)
+    session.commit()
+    return BulkResult(updated, failed)
+
+
+# -- campaign mutes (FR-21) ----------------------------------------------------------------------
+
+
+def mute_campaign(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    campaign_id: uuid.UUID,
+    days: int,
+    reason: str | None,
+    *,
+    user_id: uuid.UUID,
+    clock: Clock,
+) -> mutes_repo.MuteRow:
+    if metrics_repo.get_campaign_detail(session, scope, campaign_id) is None:
+        raise NotFoundError("campaign")
+    now = clock.now()
+    mute = mutes_repo.create(
+        session,
+        campaign_id,
+        user_id=user_id,
+        starts_at=now,
+        ends_at=now + timedelta(days=days),
+        reason=reason,
+    )
+    session.commit()
+    return mute
+
+
+def end_mute(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    campaign_id: uuid.UUID,
+    mute_id: uuid.UUID,
+    *,
+    clock: Clock,
+) -> None:
+    if metrics_repo.get_campaign_detail(session, scope, campaign_id) is None:
+        raise NotFoundError("campaign")
+    if not mutes_repo.end(session, campaign_id, mute_id, clock.now()):
+        raise NotFoundError("mute")
+    session.commit()
+
+
+# -- in-app notifications (FR-24) ----------------------------------------------------------------
+
+
+def list_notifications(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    user_id: uuid.UUID,
+    *,
+    unread: bool,
+    page: int,
+    page_size: int,
+) -> tuple[list[notifications_repo.InAppRow], int]:
+    return notifications_repo.list_in_app(
+        session, user_id, scope, unread=unread, limit=page_size, offset=(page - 1) * page_size
+    )
+
+
+def unread_count(session: Session, scope: Sequence[uuid.UUID], user_id: uuid.UUID) -> int:
+    return notifications_repo.unread_count(session, user_id, scope)
+
+
+def mark_notification_read(
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    user_id: uuid.UUID,
+    notification_id: uuid.UUID,
+    *,
+    clock: Clock,
+) -> None:
+    """Someone else's notification looks the same as an unknown one: 404."""
+    if not notifications_repo.mark_read(session, user_id, scope, notification_id, clock.now()):
+        raise NotFoundError("notification")
+    session.commit()

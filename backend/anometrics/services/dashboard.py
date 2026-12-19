@@ -10,11 +10,11 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from anometrics.core.clock import Clock
+from anometrics.core.clock import Clock, SystemClock
 from anometrics.core.errors import AnometricsError
 from anometrics.core.formatting import (
     DASH,
@@ -38,6 +38,7 @@ from anometrics.detect import (
 )
 from anometrics.repositories import anomalies as anomalies_repo
 from anometrics.repositories import metrics as metrics_repo
+from anometrics.repositories import mutes as mutes_repo
 from anometrics.repositories import settings as settings_repo
 
 MAX_RANGE_DAYS = 400
@@ -130,7 +131,7 @@ class CampaignRowView:
     cpa: float | None
     cpa_display: str
     open_alerts: OpenAlertsView
-    muted_until: None = None  # TODO(PR-18): mutes arrive with the alert workflow
+    muted_until: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,7 +146,7 @@ class CampaignView:
     currency_code: str
     time_zone: str
     open_alerts: OpenAlertsView
-    muted_until: None = None
+    muted_until: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -372,6 +373,7 @@ def list_campaigns(
         offset=(page - 1) * page_size,
     )
     counts = metrics_repo.open_alert_counts_by_campaign(session, [row.id for row in rows])
+    muted = mutes_repo.muted_until(session, [row.id for row in rows], clock.now())
     items: list[CampaignRowView] = []
     for row in rows:
         cost = row.cost_micros / 1_000_000
@@ -388,18 +390,24 @@ def list_campaigns(
                 cpa=cpa,
                 cpa_display=DASH if cpa is None else format_money(cpa, account.currency_code),
                 open_alerts=_open_alerts(counts.get(row.id)),
+                muted_until=muted.get(row.id),
             )
         )
     return items, total
 
 
 def get_campaign(
-    session: Session, scope: Sequence[uuid.UUID], campaign_id: uuid.UUID
+    session: Session,
+    scope: Sequence[uuid.UUID],
+    campaign_id: uuid.UUID,
+    *,
+    clock: Clock | None = None,
 ) -> CampaignView:
     detail = metrics_repo.get_campaign_detail(session, scope, campaign_id)
     if detail is None:
         raise NotFoundError("campaign")
     counts = metrics_repo.open_alert_counts_by_campaign(session, [detail.id])
+    muted = mutes_repo.muted_until(session, [detail.id], (clock or SystemClock()).now())
     return CampaignView(
         id=detail.id,
         account_id=detail.account_id,
@@ -411,6 +419,7 @@ def get_campaign(
         currency_code=detail.currency_code,
         time_zone=detail.time_zone,
         open_alerts=_open_alerts(counts.get(detail.id)),
+        muted_until=muted.get(detail.id),
     )
 
 
