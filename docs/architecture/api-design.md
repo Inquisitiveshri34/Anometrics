@@ -268,6 +268,8 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 
 ### 6.5 Alerts
 
+The machine-readable contract for every endpoint is the committed file [`openapi/openapi.json`](../../openapi/openapi.json), regenerated with `make api-client`; the CI job `contract` fails when it is out of date.
+
 **`GET /alerts`**
 
 | Param | Type | Notes |
@@ -314,14 +316,14 @@ Item:
     }
   ],
   "events": [
-    { "type": "created", "at": "2026-12-17T01:05:12Z", "user": null, "note": null }
+    { "type": "created", "at": "2026-12-17T01:05:12Z", "user": null, "from_value": null, "to_value": "critical", "note": null }
   ],
   "notifications": [
     { "channel": "email", "recipient": "m***@example.com", "status": "sent", "sent_at": "2026-12-17T01:05:40Z" }
   ]
 }
 ```
-Email recipients are partly masked in API responses.
+Email recipients are partly masked in API responses (`m***@example.com`); an in-app notification shows the masked address of its user. Event `user` is masked the same way. `anomaly_count` counts **active** anomalies; `anomalies` lists active ones first, then retracted ones. Events also carry `from_value` and `to_value` (statuses or severities).
 
 **`PATCH /alerts/{alert_id}`**
 ```json
@@ -336,6 +338,8 @@ Email recipients are partly masked in API responses.
 → `200` `{ "updated": ["5d2b…"], "failed": [{ "id": "9a1c…", "code": "INVALID_STATUS_TRANSITION" }] }` (max 100 IDs; out-of-scope IDs reported as `NOT_FOUND`).
 
 ### 6.6 Notifications and mutes
+
+> **Build order:** the `/notifications` endpoints need a logged-in user, so they ship in PR-18 (with the unread count), not PR-12. PR-12 covers `GET /alerts` and `GET /alerts/{alert_id}` only.
 
 - `GET /notifications?unread=true&page=1` → in-app notifications with alert headline and link.
 - `GET /notifications/unread-count` → `{ "count": 3 }` (polled every 60 s by the frontend).
