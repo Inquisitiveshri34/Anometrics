@@ -32,9 +32,9 @@ test-unit:
 	cd frontend && npm test
 
 test-int:
-	@echo "test-int: not available yet (added in a later PR)"
+	cd backend && uv run pytest -m integration
 
-test: test-unit
+test: test-unit test-int
 
 up:
 	docker compose up -d --build
@@ -46,7 +46,7 @@ logs:
 	docker compose logs -f --tail=100
 
 migrate:
-	@echo "migrate: not available yet (added in a later PR)"
+	docker compose exec -T api anometrics db upgrade
 
 seed-demo:
 	@echo "seed-demo: not available yet (added in a later PR)"
