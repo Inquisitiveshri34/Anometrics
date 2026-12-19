@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { NOT_FOUND_IS_HANDLED } from '../error-interceptor';
 import type { components, paths } from './schema';
 
 type Schemas = components['schemas'];
@@ -23,6 +24,8 @@ export interface DateRangeQuery {
 }
 
 const BASE = '/api/v1';
+/** Detail pages show a not-found page themselves, so a 404 should not also toast. */
+const DETAIL_CONTEXT = new HttpContext().set(NOT_FOUND_IS_HANDLED, true);
 
 type ParamValue =
   string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
@@ -61,7 +64,7 @@ export class ApiClient {
   }
 
   getCampaign(id: string): Observable<Campaign> {
-    return this.http.get<Campaign>(`${BASE}/campaigns/${id}`);
+    return this.http.get<Campaign>(`${BASE}/campaigns/${id}`, { context: DETAIL_CONTEXT });
   }
 
   getSeries(id: string, metric: Metric, range: DateRangeQuery = {}): Observable<Series> {
@@ -75,6 +78,6 @@ export class ApiClient {
   }
 
   getAlert(id: string): Observable<AlertDetail> {
-    return this.http.get<AlertDetail>(`${BASE}/alerts/${id}`);
+    return this.http.get<AlertDetail>(`${BASE}/alerts/${id}`, { context: DETAIL_CONTEXT });
   }
 }

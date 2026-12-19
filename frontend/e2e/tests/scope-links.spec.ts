@@ -44,6 +44,7 @@ for (const withAccountParam of [true, false]) {
     await page.goto(link); // like pasting the copied URL
 
     await expect(page.getByTestId('not-found')).toBeVisible();
+    await expect(page.getByTestId('toast')).toHaveCount(0); // the page says it; no extra toast
     await expect(page).toHaveURL(new RegExp(`/alerts/${foreignAlertId}`));
     await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByTestId('user-menu')).toHaveText('meera@example.com');
@@ -58,3 +59,39 @@ for (const withAccountParam of [true, false]) {
     await expect(page.getByTestId('kpi-card-cost')).toBeVisible();
   });
 }
+
+test.describe('as meera', () => {
+  test.use({ loginAs: 'meera' });
+
+  test("another user's campaign link shows only the not-found page, without a toast", async ({
+    page,
+    playwright,
+  }) => {
+    const api = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+    const headers = await authHeader(api, 'arjun');
+    const accounts = await (await api.get('/api/v1/accounts', { headers })).json();
+    const campaigns = await (
+      await api.get(`/api/v1/accounts/${accounts.items[0].id}/campaigns`, { headers })
+    ).json();
+    const foreignCampaignId = campaigns.items[0].id as string;
+    await api.dispose();
+
+    await page.goto(`/campaigns/${foreignCampaignId}`);
+    await expect(page.getByTestId('not-found')).toBeVisible();
+    await expect(page.getByTestId('toast')).toHaveCount(0);
+    await expect(page.getByTestId('user-menu')).toHaveText('meera@example.com');
+  });
+
+  test('a server error on an alert still shows the error toast', async ({ page }) => {
+    await page.route('**/api/v1/alerts/*', (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ title: 'Boom', detail: 'Something broke.', status: 500 }),
+      }),
+    );
+    await page.goto('/alerts/00000000-0000-0000-0000-000000000000');
+    await expect(page.getByTestId('toast')).toContainText('Something broke.');
+    await expect(page.getByTestId('not-found')).toHaveCount(0);
+  });
+});

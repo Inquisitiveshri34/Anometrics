@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { NOT_FOUND_IS_HANDLED } from '../error-interceptor';
 import { ApiClient } from './api-client';
 
 describe('ApiClient', () => {
@@ -79,5 +80,15 @@ describe('ApiClient', () => {
   it('gets one alert', () => {
     client.getAlert('x1').subscribe();
     http.expectOne('/api/v1/alerts/x1').flush({});
+  });
+
+  it('marks the alert and campaign detail requests as handling 404 themselves', () => {
+    client.getAlert('x1').subscribe();
+    client.getCampaign('c1').subscribe();
+    client.getAccount('a1').subscribe();
+    const handled = (url: string) => http.expectOne(url).request.context.get(NOT_FOUND_IS_HANDLED);
+    expect(handled('/api/v1/alerts/x1')).toBe(true);
+    expect(handled('/api/v1/campaigns/c1')).toBe(true);
+    expect(handled('/api/v1/accounts/a1')).toBe(false);
   });
 });

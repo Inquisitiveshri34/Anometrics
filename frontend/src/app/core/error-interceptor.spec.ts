@@ -1,7 +1,7 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { errorInterceptor } from './error-interceptor';
+import { NOT_FOUND_IS_HANDLED, errorInterceptor } from './error-interceptor';
 import { ToastService } from './toast-service';
 
 describe('errorInterceptor', () => {
@@ -74,5 +74,27 @@ describe('errorInterceptor', () => {
     http.get('/x').subscribe();
     controller.expectOne('/x').flush({});
     expect(toasts.toasts()).toEqual([]);
+  });
+
+  describe('requests whose page handles 404 itself', () => {
+    const context = () => new HttpContext().set(NOT_FOUND_IS_HANDLED, true);
+
+    it('does not toast a 404', () => {
+      http.get('/x', { context: context() }).subscribe({ error: () => undefined });
+      controller.expectOne('/x').flush({ title: 'Not found' }, { status: 404, statusText: 'x' });
+      expect(toasts.toasts()).toEqual([]);
+    });
+
+    it('still toasts other errors', () => {
+      http.get('/x', { context: context() }).subscribe({ error: () => undefined });
+      controller.expectOne('/x').flush({ title: 'Boom' }, { status: 500, statusText: 'x' });
+      expect(toasts.toasts().map((t) => t.message)).toEqual(['Boom']);
+    });
+
+    it('still toasts a 404 on ordinary requests', () => {
+      http.get('/x').subscribe({ error: () => undefined });
+      controller.expectOne('/x').flush({ title: 'Not found' }, { status: 404, statusText: 'x' });
+      expect(toasts.toasts().map((t) => t.message)).toEqual(['Not found']);
+    });
   });
 });
