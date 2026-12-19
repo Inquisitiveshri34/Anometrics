@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ApiClient, type AlertDetail } from '../../core/api/api-client';
+import { ownErrorMessage } from '../../core/error-interceptor';
 import { ToastService } from '../../core/toast-service';
 
 export type UserStatus = 'acknowledged' | 'dismissed' | 'false_positive';
@@ -83,9 +84,9 @@ export class AlertStatusActions {
         this.pending.set(null);
         this.changed.emit(alert);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving.set(false);
-        this.toasts.show('Could not change the alert status. Try again.');
+        this.toasts.show(ownErrorMessage(error, 'Could not change the alert status. Try again.'));
       },
     });
   }

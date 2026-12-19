@@ -13,6 +13,7 @@ import {
 } from 'rxjs';
 import { ALL_ACCOUNTS, AccountContext } from '../../core/account-context';
 import { type AlertPage, type AlertQuery, ApiClient } from '../../core/api/api-client';
+import { ownErrorMessage } from '../../core/error-interceptor';
 import { ToastService } from '../../core/toast-service';
 import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { SeverityBadge } from '../../shared/components/severity-badge/severity-badge';
@@ -168,9 +169,11 @@ export class AlertListPage {
         }
         this.reload.update((n) => n + 1);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.bulkBusy.set(false);
-        this.toasts.show('Could not acknowledge the selected alerts. Try again.');
+        this.toasts.show(
+          ownErrorMessage(error, 'Could not acknowledge the selected alerts. Try again.'),
+        );
       },
     });
   }

@@ -49,3 +49,28 @@ test('a failed mute shows exactly one error toast', async ({ page }) => {
   await expect(toast).toContainText('Could not mute the campaign. Try again.');
   await expect(toast).toHaveAttribute('role', 'alert');
 });
+
+test('a rejected status change shows the server detail in exactly one toast', async ({ page }) => {
+  await page.goto('/alerts?severity=critical&status=open');
+  await page.getByTestId('alert-row').first().getByTestId('alert-link').click();
+  await expect(page.getByTestId('status-acknowledge')).toBeVisible();
+  await page.route('**/api/v1/alerts/*', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 409,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            code: 'INVALID_STATUS_TRANSITION',
+            title: 'That status change is not allowed',
+            detail: 'This alert was already closed by someone else.',
+          }),
+        })
+      : route.continue(),
+  );
+  await page.getByTestId('status-acknowledge').click();
+  await page.getByTestId('status-confirm').click();
+  const toast = page.getByTestId('toast');
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toContainText('This alert was already closed by someone else.');
+  await expect(toast).toHaveAttribute('role', 'alert');
+});

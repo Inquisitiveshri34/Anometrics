@@ -14,6 +14,26 @@ function nonEmpty(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
+/**
+ * The text for the one toast of a request whose caller shows its own error: the server's problem
+ * `detail` for a client error (409, 422, ...), else the caller's own message. Server errors and
+ * network failures keep the caller's message, since their detail is not for people.
+ */
+export function ownErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpErrorResponse) || error.status < 400 || error.status >= 500) {
+    return fallback;
+  }
+  let body: unknown = error.error;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = null;
+    }
+  }
+  return nonEmpty((body as { detail?: unknown } | null)?.detail) ?? fallback;
+}
+
 /** Picks the most readable text from a problem-details body: detail, then title. */
 export function messageFromError(error: HttpErrorResponse): string {
   let body: unknown = error.error;

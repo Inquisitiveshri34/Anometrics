@@ -223,4 +223,34 @@ describe('SettingsPage', () => {
         .map((t) => t.message),
     ).toEqual(['Could not save the settings. Try again.']);
   });
+
+  it('shows the server detail of a client error without field errors as the one toast', async () => {
+    const { http, save } = await setup(true);
+    save();
+    http
+      .expectOne((r) => r.method === 'PUT')
+      .flush({ detail: 'Settings are locked.' }, { status: 409, statusText: 'x' });
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => t.message),
+    ).toEqual(['Settings are locked.']);
+  });
+
+  it('keeps field errors next to the fields with no toast, even with the interceptor', async () => {
+    const { http, el, save, harness } = await setup(true);
+    save();
+    http
+      .expectOne((r) => r.method === 'PUT')
+      .flush(
+        {
+          detail: 'Some fields are not valid.',
+          errors: [{ field: 'threshold', message: 'Threshold must be between 2.0 and 5.0' }],
+        },
+        { status: 422, statusText: 'x' },
+      );
+    harness.detectChanges();
+    expect(el('field-error-threshold')!.textContent).toContain('Threshold must be');
+    expect(TestBed.inject(ToastService).toasts()).toEqual([]);
+  });
 });

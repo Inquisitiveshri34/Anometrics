@@ -235,4 +235,21 @@ describe('AlertListPage bulk failure (with the error interceptor)', () => {
         .map((t) => t.message),
     ).toEqual(['Could not acknowledge the selected alerts. Try again.']);
   });
+
+  it('shows the server detail of a client error as the one toast', async () => {
+    const { http, root, request, settle } = await setup('/alerts', true);
+    request().flush({ items: [item(1)], page: 1, page_size: 25, total: 1 });
+    await settle();
+    root.querySelector<HTMLInputElement>('[data-testid="alert-select"]')!.click();
+    await settle();
+    root.querySelector<HTMLButtonElement>('[data-testid="bulk-acknowledge"]')!.click();
+    http
+      .expectOne('/api/v1/alerts/bulk-status')
+      .flush({ detail: 'Select at most 100 alerts.' }, { status: 422, statusText: 'x' });
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map((t) => t.message),
+    ).toEqual(['Select at most 100 alerts.']);
+  });
 });

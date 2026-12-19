@@ -101,7 +101,7 @@ describe('AlertStatusActions', () => {
 });
 
 describe('AlertStatusActions failures (with the error interceptor)', () => {
-  it('shows one toast when the status change fails', () => {
+  function failWith(status: number, body: object) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor])),
@@ -117,11 +117,31 @@ describe('AlertStatusActions failures (with the error interceptor)', () => {
     byId('status-confirm')?.click();
     TestBed.inject(HttpTestingController)
       .expectOne('/api/v1/alerts/a1')
-      .flush({ title: 'Conflict', detail: 'Nope.' }, { status: 409, statusText: 'x' });
+      .flush(body, { status, statusText: 'x' });
+    return TestBed.inject(ToastService)
+      .toasts()
+      .map((t) => t.message);
+  }
+
+  it('shows the server detail of a 409 as the one toast', () => {
     expect(
-      TestBed.inject(ToastService)
-        .toasts()
-        .map((t) => t.message),
-    ).toEqual(['Could not change the alert status. Try again.']);
+      failWith(409, {
+        code: 'INVALID_STATUS_TRANSITION',
+        title: 'That status change is not allowed',
+        detail: 'An acknowledged alert cannot be acknowledged again.',
+      }),
+    ).toEqual(['An acknowledged alert cannot be acknowledged again.']);
+  });
+
+  it('shows its own message for a 500, even when the body has a detail', () => {
+    expect(failWith(500, { detail: 'Traceback (most recent call last)' })).toEqual([
+      'Could not change the alert status. Try again.',
+    ]);
+  });
+
+  it('shows its own message when a client error has no detail', () => {
+    expect(failWith(409, { title: 'Conflict' })).toEqual([
+      'Could not change the alert status. Try again.',
+    ]);
   });
 });

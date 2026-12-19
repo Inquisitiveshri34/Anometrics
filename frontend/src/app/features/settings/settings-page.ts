@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { AccountContext } from '../../core/account-context';
 import { ApiClient, type Settings, type SettingsHistoryPage } from '../../core/api/api-client';
+import { ownErrorMessage } from '../../core/error-interceptor';
 import { ToastService } from '../../core/toast-service';
 import { formatDate } from '../../shared/format';
 import {
@@ -210,7 +211,7 @@ export class SettingsPage {
         this.saving.set(false);
         const mapped = error instanceof HttpErrorResponse ? serverErrors(error.error) : {};
         if (Object.keys(mapped).length > 0) this.errors.set(mapped);
-        else this.toasts.show('Could not save the settings. Try again.');
+        else this.toasts.show(ownErrorMessage(error, 'Could not save the settings. Try again.'));
       },
     });
   }
