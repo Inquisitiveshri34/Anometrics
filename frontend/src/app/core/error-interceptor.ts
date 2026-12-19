@@ -23,11 +23,16 @@ export function messageFromError(error: HttpErrorResponse): string {
   return nonEmpty(problem.detail) ?? nonEmpty(problem.title) ?? FALLBACK_MESSAGE;
 }
 
+/** Sign-in problems are shown on the login page, and a 401 elsewhere redirects to it. */
+function isSilent(url: string, error: HttpErrorResponse): boolean {
+  return error.status === 401 || url.startsWith('/api/v1/auth/');
+}
+
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const toasts = inject(ToastService);
   return next(req).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse) {
+      if (error instanceof HttpErrorResponse && !isSilent(req.url, error)) {
         toasts.show(messageFromError(error));
       }
       return throwError(() => error);

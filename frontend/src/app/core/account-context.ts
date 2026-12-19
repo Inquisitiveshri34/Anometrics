@@ -70,6 +70,14 @@ export class AccountContext {
     });
   }
 
+  /** Forgets the loaded accounts (on sign-in and sign-out, so one user never sees another's). */
+  reset(): void {
+    this.list.set([]);
+    this.loaded.set(false);
+    this.failedToLoad.set(false);
+    this.requested = false;
+  }
+
   /** Writes the selection to the URL (`?account=`), keeping the other query parameters. */
   select(id: string, options: { replaceUrl?: boolean } = {}): void {
     void this.router.navigate([], {
