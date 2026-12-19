@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import date, datetime
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from anometrics.alerts.grouping import SEVERITY_RANK, headline_anomaly, max_severity, should_notify
-from anometrics.alerts.templates.headlines import WHAT_TO_CHECK, headline
+from anometrics.alerts.templates import context as tpl
+from anometrics.alerts.templates.render import render_alert
 from anometrics.detect.types import Direction, Metric, Rule, Severity
 from anometrics.repositories.anomalies import CampaignRecord
 
@@ -28,6 +29,33 @@ class ActiveAnomaly:
     baseline: float
     ratio: float | None
     alert_id: uuid.UUID | None
+    method: str
+    spread_effective: float
+    z_score: float
+    threshold: float
+    window_start: date
+    window_end: date
+    baseline_days: int
+
+    @property
+    def view(self) -> tpl.AnomalyView:
+        """The anomaly as the (pure) alert templates want it; `clicks_on_day` is filled later."""
+        return tpl.AnomalyView(
+            metric=self.metric.value,
+            direction=self.direction.value,
+            rule=self.rule.value,
+            method=self.method,
+            observed=self.observed,
+            baseline=self.baseline,
+            spread_effective=self.spread_effective,
+            z_score=self.z_score,
+            ratio=self.ratio,
+            threshold=self.threshold,
+            window_start=self.window_start,
+            window_end=self.window_end,
+            baseline_days=self.baseline_days,
+            severity=self.severity.value,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +94,9 @@ def is_campaign_muted(session: Session, campaign_id: uuid.UUID, at: datetime) ->
 def _load_active(session: Session, campaign_id: uuid.UUID, day: date) -> list[ActiveAnomaly]:
     rows = session.execute(
         text(
-            "SELECT id, metric, severity, direction, rule, observed, baseline, ratio, alert_id "
+            "SELECT id, metric, severity, direction, rule, observed, baseline, ratio, alert_id, "
+            "  method, spread_effective, z_score, threshold, window_start, window_end, "
+            "  baseline_days "
             "FROM anomalies WHERE campaign_id = :c AND metric_date = :d AND status = 'active' "
             "ORDER BY metric"
         ),
@@ -83,9 +113,116 @@ def _load_active(session: Session, campaign_id: uuid.UUID, day: date) -> list[Ac
             baseline=float(row[6]),
             ratio=None if row[7] is None else float(row[7]),
             alert_id=row[8],
+            method=row[9],
+            spread_effective=float(row[10]),
+            z_score=float(row[11]),
+            threshold=float(row[12]),
+            window_start=row[13],
+            window_end=row[14],
+            baseline_days=int(row[15]),
         )
         for row in rows
     ]
+
+
+# The stored text does not use links; the email renderer gets the real ones from the notify job.
+_NO_LINKS = tpl.Links(alert_url="", campaign_url="", mute_url="", settings_url="")
+_PERSISTENCE_LOOKBACK_DAYS = 30
+
+
+def _persistent_days(
+    session: Session, campaign_id: uuid.UUID, metric: Metric, direction: Direction, day: date
+) -> int:
+    """How many days in a row (today included) this metric was flagged in this direction.
+
+    Returned only when the change was already flagged on the 2 days before `day` or more
+    (spec §6 "Persistent change"); otherwise 0.
+    """
+    rows = session.execute(
+        text(
+            "SELECT metric_date FROM anomalies WHERE campaign_id = :c AND metric = :m "
+            "AND direction = :dir AND status = 'active' AND metric_date < :d "
+            "AND metric_date >= :since ORDER BY metric_date DESC"
+        ),
+        {
+            "c": campaign_id,
+            "m": metric.value,
+            "dir": direction.value,
+            "d": day,
+            "since": day - timedelta(days=_PERSISTENCE_LOOKBACK_DAYS),
+        },
+    ).all()
+    streak = 0
+    expected = day - timedelta(days=1)
+    for (flagged,) in rows:
+        if flagged != expected:
+            break
+        streak += 1
+        expected -= timedelta(days=1)
+    return streak + 1 if streak >= 2 else 0
+
+
+def load_active_anomalies(
+    session: Session, campaign_id: uuid.UUID, day: date
+) -> list[ActiveAnomaly]:
+    """The active anomalies of `(campaign, day)`, in metric order."""
+    return _load_active(session, campaign_id, day)
+
+
+def lead_of(active: list[ActiveAnomaly]) -> ActiveAnomaly:
+    """The anomaly that leads the alert (highest severity, then metric priority)."""
+    return headline_anomaly(active)
+
+
+def build_render_context(
+    session: Session,
+    *,
+    account_id: uuid.UUID,
+    campaign_id: uuid.UUID,
+    campaign_name: str,
+    day: date,
+    active: list[ActiveAnomaly],
+    links: tpl.Links = _NO_LINKS,
+    update: bool = False,
+) -> tpl.RenderContext:
+    """Everything `render_alert` needs for the alert of `active` (one query each for the
+    account, the day's clicks and the persistence streak)."""
+    account = session.execute(
+        text("SELECT name, currency_code FROM accounts WHERE id = :a"), {"a": account_id}
+    ).one()
+    clicks = session.execute(
+        text("SELECT clicks FROM daily_metrics WHERE campaign_id = :c AND metric_date = :d"),
+        {"c": campaign_id, "d": day},
+    ).scalar()
+    lead = headline_anomaly(active)
+    return tpl.RenderContext(
+        account_name=account[0],
+        currency_code=account[1],
+        campaign_name=campaign_name,
+        metric_date=day,
+        anomalies=tuple(
+            replace(a.view, clicks_on_day=None if clicks is None else float(clicks)) for a in active
+        ),
+        links=links,
+        persistent_days=_persistent_days(session, campaign_id, lead.metric, lead.direction, day),
+        update=update,
+    )
+
+
+def render_stored_text(
+    session: Session, campaign: CampaignRecord, day: date, active: list[ActiveAnomaly]
+) -> tuple[Severity, ActiveAnomaly, str, str]:
+    """Severity, headline anomaly, headline and what-to-check for the alert of `active`."""
+    context = build_render_context(
+        session,
+        account_id=campaign.account_id,
+        campaign_id=campaign.id,
+        campaign_name=campaign.name,
+        day=day,
+        active=active,
+    )
+    rendered = render_alert(context)
+    return max_severity(active), headline_anomaly(active), rendered.headline, rendered.what_to_check
 
 
 def _event(
@@ -140,17 +277,8 @@ def sync_alert(
         _event(session, existing[0], "retracted", existing[2], "retracted")
         return AlertSync(alert_id=existing[0], retracted=True)
 
-    lead = headline_anomaly(active)
-    severity = max_severity(active)
-    text_headline = headline(
-        metric=lead.metric,
-        direction=lead.direction,
-        rule=lead.rule,
-        observed=lead.observed,
-        baseline=lead.baseline,
-        ratio=lead.ratio,
-        campaign_name=campaign.name,
-        metric_date=metric_date,
+    severity, lead, text_headline, what_to_check = render_stored_text(
+        session, campaign, metric_date, active
     )
 
     if existing is None:
@@ -167,7 +295,7 @@ def sync_alert(
                 "sev": severity.value,
                 "hm": lead.metric.value,
                 "h": text_headline,
-                "w": WHAT_TO_CHECK,
+                "w": what_to_check,
                 "muted": muted_now,
             },
         ).scalar_one()
@@ -217,7 +345,7 @@ def sync_alert(
             "sev": severity.value,
             "hm": lead.metric.value,
             "h": text_headline,
-            "w": WHAT_TO_CHECK,
+            "w": what_to_check,
         },
     )
     _attach(session, alert_id, active)
