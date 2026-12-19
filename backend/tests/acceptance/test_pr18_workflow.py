@@ -91,7 +91,8 @@ def test_expired_mute_does_not_block_notifications(tmp_path, cli, api, sql):
     api.get("/accounts")
     campaign = str(sql("SELECT id FROM campaigns WHERE external_id='C2'")[0]["id"])
     api.post(f"/campaigns/{campaign}/mutes", json={"days": 1})
-    sql("UPDATE campaign_mutes SET ends_at = now() - interval '1 minute'")
+    sql("UPDATE campaign_mutes SET starts_at = now() - interval '2 minutes', "
+        "ends_at = now() - interval '1 minute'")
     cli("pipeline", "--source", "dataset", "--manifest", manifest, "--as-of", "2026-01-31")
     alert = sql("SELECT a.id, a.is_muted FROM alerts a JOIN campaigns c ON c.id = a.campaign_id "
                 "WHERE c.external_id='C2' AND a.metric_date='2026-01-30'")[0]
