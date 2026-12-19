@@ -20,3 +20,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dashboard API: accounts, KPIs, campaigns, series
 - Alert list and detail API; committed OpenAPI contract
 - Angular shell, typed API client, Playwright setup
+- Overview page: KPI cards, sortable campaign table and latest alerts
