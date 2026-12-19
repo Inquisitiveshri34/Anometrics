@@ -59,7 +59,7 @@ Steps 1–4 are **ingest**, 5–6 are **detect**, 7 is **notify**, 8 is the **re
 | | |
 | --- | --- |
 | **Input** | `accounts` table (active accounts), `detection_settings` (lookback, conversion lag) |
-| **Action** | For each account: compute `today_local = now() in account.timezone`; ingest range = `[today_local − lookback_days, today_local − 1]` (default 3 days). Acquire advisory lock `(ingest, account_id)`. |
+| **Action** | For each account: compute `today_local = now() in account.timezone`; ingest range = `[today_local − lookback_days, today_local − 1]` (default 3 days). Acquire advisory lock `(ingest, account_id)` (`jobs/locks.py`). Planning lives in `jobs/ingest.py` (`IngestJob`); date helpers in `core/timeutil.py`. First load starts at `source.earliest_date` (else 90 days back); later runs start `lookback_days` back. |
 | **Output** | List of `(account, start_date, end_date)` work items |
 | **Failure** | Lock not acquired (another run active) → skip account, record `skipped_locked` |
 
@@ -67,7 +67,7 @@ Steps 1–4 are **ingest**, 5–6 are **detect**, 7 is **notify**, 8 is the **re
 | | |
 | --- | --- |
 | **Input** | Work item; credentials from environment/Secret Manager |
-| **Action** | Source adapter: **Google Ads** → refresh campaign list and account metadata, run one GAQL **SearchStream** for daily metrics over the range; **Dataset** → read and validate the manifest, filter rows to the range (and to `--as-of` when replaying). |
+| **Action** | Source adapter (`sources/`): **Google Ads** → refresh campaign list and account metadata, run one GAQL **SearchStream** for daily metrics over the range; **Dataset** → read and validate the manifest, filter rows to the range (and to `--as-of` when replaying). |
 | **Output** | Stream of `MetricRow` + `CampaignInfo` + `AccountInfo` |
 | **Failure** | Rate limit → backoff and retry (FR-03). Quota exhausted → account `partial`. Auth error → account `failed` (`AUTH_FAILED`). Other errors → account `failed` with message. Other accounts continue. |
 
@@ -75,7 +75,7 @@ Steps 1–4 are **ingest**, 5–6 are **detect**, 7 is **notify**, 8 is the **re
 | | |
 | --- | --- |
 | **Input** | Rows from step 3 |
-| **Action** (one transaction per account) | 1) Upsert account and campaign metadata (names, status, currency, time zone) — FR-23. 2) **Upsert** `daily_metrics` on `(campaign_id, metric_date)`; if a value changed, bump `revision` and add the date to `revised_dates` — FR-05. 3) If the fetch **succeeded**, **gap-fill** zero rows for `ENABLED` campaigns with no row on a date in range (after their first active day) — FR-17. 4) Update `job_runs` counts. |
+| **Action** (one transaction per account) | 1) Upsert account and campaign metadata (names, status, currency, time zone) — FR-23. 2) **Upsert** `daily_metrics` on `(campaign_id, metric_date)`; if a value changed, bump `revision` and add the date to `revised_dates` — FR-05. 3) If the fetch **succeeded**, **gap-fill** zero rows for `ENABLED` campaigns with no row on a date in range (after their first active day) — FR-17. 4) Update `job_runs` counts. Implemented by `IngestJob._work` with `repositories/accounts.py`, `campaigns.py`, `metrics.py` (`upsert_daily_metrics`, `gap_fill`) and `jobs.py` (parent/child run records). |
 | **Output** | Updated `accounts`, `campaigns`, `daily_metrics`; list of **dirty dates** (new or revised) per campaign |
 | **Failure** | Any DB error → rollback that account's transaction, mark it `failed`, continue |
 

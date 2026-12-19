@@ -12,3 +12,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Angular skeleton, Docker Compose stack, frontend CI
 - Initial database schema and migrations
 - Dataset manifest validation and CSV source
+- Ingest job with idempotent upsert, lookback, gap-fill and run log

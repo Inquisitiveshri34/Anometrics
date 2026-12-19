@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -11,6 +11,7 @@ from alembic import command
 from alembic.config import Config
 
 from anometrics import __version__
+from anometrics.core.errors import AnometricsError
 from anometrics.sources.csv_dataset import CsvDatasetSource
 from anometrics.sources.manifest import extra_columns, validate_manifest
 
@@ -80,3 +81,74 @@ def data_validate(
     extras = extra_columns(source.manifest)
     if extras:
         typer.echo(f"WARNING: CSV columns ignored (not in column_map): {', '.join(extras)}")
+
+
+def _parse_date(option: str, value: str | None) -> date | None:
+    if value is None:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError as exc:
+        raise typer.BadParameter(f"{value!r} is not a YYYY-MM-DD date", param_hint=option) from exc
+
+
+@app.command()
+def ingest(
+    source: Annotated[str, typer.Option("--source", help="dataset or google_ads.")],
+    manifest: Annotated[
+        Path | None, typer.Option("--manifest", help="Dataset manifest (YAML).")
+    ] = None,
+    account: Annotated[
+        str | None, typer.Option("--account", help="Only this external account ID.")
+    ] = None,
+    as_of: Annotated[
+        str | None, typer.Option("--as-of", help="Pretend today is this date (YYYY-MM-DD).")
+    ] = None,
+    date_from: Annotated[
+        str | None, typer.Option("--from", help="First date to fetch (needs --to).")
+    ] = None,
+    date_to: Annotated[
+        str | None, typer.Option("--to", help="Last date to fetch (needs --from).")
+    ] = None,
+) -> None:
+    """Load daily metrics from a source into the database (idempotent)."""
+    # Imported here so `anometrics version` and friends stay fast and database-free.
+    from anometrics.db.session import get_engine
+    from anometrics.jobs.ingest import IngestJob
+
+    if source == "google_ads":
+        typer.echo("The google_ads source is not available yet.", err=True)
+        raise typer.Exit(code=2)
+    if source != "dataset":
+        raise typer.BadParameter("must be 'dataset' or 'google_ads'", param_hint="--source")
+    if manifest is None:
+        raise typer.BadParameter("--manifest is required with --source dataset")
+    if (date_from is None) != (date_to is None):
+        raise typer.BadParameter("--from and --to must be given together")
+    as_of_date = _parse_date("--as-of", as_of)
+    start = _parse_date("--from", date_from)
+    end = _parse_date("--to", date_to)
+
+    try:
+        dataset = CsvDatasetSource(manifest, as_of=as_of_date)
+        job = IngestJob(
+            dataset, get_engine(), trigger="manual", dataset_id=dataset.manifest.dataset_id
+        )
+        result = job.run(
+            as_of=as_of_date, date_from=start, date_to=end, account_external_id=account
+        )
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(f"{'account':<16}{'range':<25}{'read':>8}{'upserted':>10}{'filled':>8}  status")
+    for row in result.summaries:
+        span = f"{row.range_start}..{row.range_end}" if row.range_start else "-"
+        note = f" ({row.error_code})" if row.error_code else ""
+        typer.echo(
+            f"{row.account:<16}{span:<25}{row.rows_read:>8}{row.rows_upserted:>10}"
+            f"{row.rows_filled:>8}  {row.status}{note}"
+        )
+    typer.echo(f"run {result.run_id}: {result.status}")
+    if result.status != "succeeded":
+        raise typer.Exit(code=1)
