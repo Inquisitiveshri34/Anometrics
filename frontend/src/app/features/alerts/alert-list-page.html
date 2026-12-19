@@ -6,10 +6,30 @@
     <p role="alert" class="error">Could not load the alerts. Try again later.</p>
   }
 
+  <div class="bulk">
+    <button
+      type="button"
+      data-testid="bulk-acknowledge"
+      [disabled]="selected().size === 0 || bulkBusy()"
+      (click)="acknowledgeSelected()"
+    >
+      Acknowledge selected ({{ selected().size }})
+    </button>
+  </div>
+
   <div class="scroll" tabindex="0" role="region" aria-label="Alerts">
     <table data-testid="alert-table">
       <thead>
         <tr>
+          <th scope="col" class="select">
+            <input
+              type="checkbox"
+              data-testid="alert-select-all"
+              aria-label="Select all alerts on this page"
+              [checked]="allSelected()"
+              (change)="toggleAll($any($event.target).checked)"
+            />
+          </th>
           <th scope="col">Severity</th>
           <th scope="col">Date</th>
           <th scope="col">Account</th>
@@ -22,7 +42,7 @@
         @if (loading()) {
           @for (n of [1, 2, 3]; track n) {
             <tr class="skeleton-row">
-              <td colspan="6"><div class="skeleton"></div></td>
+              <td colspan="7"><div class="skeleton"></div></td>
             </tr>
           }
         } @else {
@@ -32,6 +52,15 @@
               [attr.data-severity]="alert.severity"
               [attr.data-status]="alert.status"
             >
+              <td class="select">
+                <input
+                  type="checkbox"
+                  data-testid="alert-select"
+                  [attr.aria-label]="'Select alert: ' + alert.headline"
+                  [checked]="selected().has(alert.id)"
+                  (change)="toggle(alert.id, $any($event.target).checked)"
+                />
+              </td>
               <td><app-severity-badge [severity]="alert.severity" /></td>
               <td class="nowrap">{{ formatDay(alert.metric_date) }}</td>
               <td>{{ alert.account.name }}</td>

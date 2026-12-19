@@ -1,0 +1,52 @@
+@if (label(); as text) {
+  <p class="muted">
+    <span data-testid="muted-label">{{ text }}</span>
+    <button type="button" data-testid="mute-end" [disabled]="saving()" (click)="end()">
+      End mute
+    </button>
+  </p>
+} @else {
+  <button type="button" data-testid="mute-button" aria-haspopup="dialog" (click)="openDialog()">
+    Mute this campaign
+  </button>
+}
+@if (open()) {
+  <div
+    class="dialog"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="mute-dialog-title"
+    (keydown.escape)="cancel()"
+  >
+    <h2 id="mute-dialog-title">Mute this campaign</h2>
+    <p class="hint">
+      Alerts are still recorded, but nobody is notified until the mute ends. Use it for planned
+      changes such as a sale launch.
+    </p>
+    <label for="mute-days">Mute for</label>
+    <select id="mute-days" data-testid="mute-days" (change)="choose($event)">
+      @for (n of days; track n) {
+        <option [value]="n" [selected]="n === selectedDays()">
+          {{ n }} {{ n === 1 ? 'day' : 'days' }}
+        </option>
+      }
+    </select>
+    <label for="mute-reason">Reason (optional)</label>
+    <input
+      id="mute-reason"
+      type="text"
+      data-testid="mute-reason"
+      maxlength="500"
+      [value]="reason()"
+      (input)="reason.set($any($event.target).value)"
+    />
+    <div class="buttons">
+      <button type="button" data-testid="mute-confirm" [disabled]="saving()" (click)="confirm()">
+        Mute
+      </button>
+      <button type="button" data-testid="mute-cancel" [disabled]="saving()" (click)="cancel()">
+        Cancel
+      </button>
+    </div>
+  </div>
+}

@@ -11,11 +11,20 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { ToastHost } from '../../shared/components/toast-host/toast-host';
 import { AccountContext } from '../account-context';
 import { AuthSession } from '../auth/auth-session';
+import { Notifications } from '../notifications';
 import { AccountSwitcher } from './account-switcher';
+import { NotificationsPanel } from './notifications-panel';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, AccountSwitcher, ToastHost],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    AccountSwitcher,
+    NotificationsPanel,
+    ToastHost,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
@@ -23,6 +32,7 @@ import { AccountSwitcher } from './account-switcher';
 export class AppShell implements OnInit {
   private readonly accounts = inject(AccountContext);
   private readonly session = inject(AuthSession);
+  private readonly notifications = inject(Notifications);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -46,6 +56,7 @@ export class AppShell implements OnInit {
     this.menuOpen.set(false);
     this.session.logout().subscribe(() => {
       this.accounts.reset();
+      this.notifications.reset();
       void this.router.navigate(['/login']);
     });
   }

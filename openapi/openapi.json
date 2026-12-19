@@ -556,6 +556,18 @@
             "title": "Id",
             "type": "string"
           },
+          "muted_mute_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muted Mute Id"
+          },
           "muted_until": {
             "anyOf": [
               {

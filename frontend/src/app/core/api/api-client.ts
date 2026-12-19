@@ -15,6 +15,13 @@ export type Series = Schemas['SeriesOut'];
 export type Metric = Schemas['Metric'];
 export type AlertPage = Schemas['Page_AlertListItem_'];
 export type AlertDetail = Schemas['AlertDetail'];
+export type AlertStatusChange = Schemas['StatusChangeRequest'];
+export type BulkStatusRequest = Schemas['BulkStatusRequest'];
+export type BulkStatusResult = Schemas['BulkStatusResponse'];
+export type Mute = Schemas['MuteOut'];
+export type MuteDays = Schemas['MuteCreate']['days'];
+export type NotificationItem = Schemas['NotificationItem'];
+export type NotificationPage = Schemas['Page_NotificationItem_'];
 export type AlertQuery = NonNullable<paths['/api/v1/alerts']['get']['parameters']['query']>;
 
 /** Optional date range (YYYY-MM-DD, inclusive); omitted bounds use the API defaults. */
@@ -79,5 +86,38 @@ export class ApiClient {
 
   getAlert(id: string): Observable<AlertDetail> {
     return this.http.get<AlertDetail>(`${BASE}/alerts/${id}`, { context: DETAIL_CONTEXT });
+  }
+
+  changeAlertStatus(id: string, change: AlertStatusChange): Observable<AlertDetail> {
+    return this.http.patch<AlertDetail>(`${BASE}/alerts/${id}`, change);
+  }
+
+  bulkAlertStatus(request: BulkStatusRequest): Observable<BulkStatusResult> {
+    return this.http.post<BulkStatusResult>(`${BASE}/alerts/bulk-status`, request);
+  }
+
+  muteCampaign(id: string, days: MuteDays, reason?: string): Observable<Mute> {
+    return this.http.post<Mute>(`${BASE}/campaigns/${id}/mutes`, {
+      days,
+      reason: reason || null,
+    });
+  }
+
+  endMute(campaignId: string, muteId: string): Observable<void> {
+    return this.http.delete<void>(`${BASE}/campaigns/${campaignId}/mutes/${muteId}`);
+  }
+
+  getNotifications(query: { unread?: boolean; page?: number } = {}): Observable<NotificationPage> {
+    return this.http.get<NotificationPage>(`${BASE}/notifications`, {
+      params: toParams({ ...query }),
+    });
+  }
+
+  getUnreadCount(): Observable<{ count: number }> {
+    return this.http.get<{ count: number }>(`${BASE}/notifications/unread-count`);
+  }
+
+  markNotificationRead(id: string): Observable<void> {
+    return this.http.post<void>(`${BASE}/notifications/${id}/read`, null);
   }
 }

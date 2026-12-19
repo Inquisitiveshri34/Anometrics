@@ -1,0 +1,36 @@
+<div class="actions">
+  @for (action of actions(); track action.target) {
+    <button type="button" [attr.data-testid]="action.testId" (click)="open(action.target)">
+      {{ action.label }}
+    </button>
+  }
+</div>
+@if (pending(); as target) {
+  <div
+    class="dialog"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="status-dialog-title"
+    (keydown.escape)="cancel()"
+  >
+    <h2 id="status-dialog-title">{{ dialogTitle() }}</h2>
+    <label for="status-note">Note (optional)</label>
+    <textarea
+      id="status-note"
+      data-testid="status-note"
+      rows="3"
+      maxlength="2000"
+      #noteField
+      [value]="note()"
+      (input)="note.set($any($event.target).value)"
+    ></textarea>
+    <div class="buttons">
+      <button type="button" data-testid="status-confirm" [disabled]="saving()" (click)="confirm()">
+        Confirm
+      </button>
+      <button type="button" data-testid="status-cancel" [disabled]="saving()" (click)="cancel()">
+        Cancel
+      </button>
+    </div>
+  </div>
+}

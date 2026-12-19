@@ -550,6 +550,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Muted Mute Id */
+            muted_mute_id?: string | null;
             /** Muted Until */
             muted_until: string | null;
             /** Name */

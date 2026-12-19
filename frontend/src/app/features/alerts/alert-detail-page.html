@@ -17,6 +17,21 @@
       </p>
     </header>
 
+    <section class="workflow" aria-label="Actions">
+      <app-alert-status-actions
+        [alertId]="a.id"
+        [status]="a.status"
+        (changed)="onStatusChanged($event)"
+      />
+      @if (campaign(); as c) {
+        <app-mute-dialog
+          [campaignId]="c.id"
+          [mutedUntil]="c.muted_until ?? null"
+          [muteId]="c.muted_mute_id ?? null"
+        />
+      }
+    </section>
+
     <section aria-labelledby="what-to-check-title">
       <h2 id="what-to-check-title">What to check</h2>
       <p data-testid="alert-what-to-check">{{ a.what_to_check }}</p>

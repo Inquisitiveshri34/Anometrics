@@ -1,0 +1,38 @@
+<button
+  type="button"
+  class="toggle"
+  data-testid="notifications-button"
+  aria-haspopup="true"
+  aria-controls="notifications-panel"
+  [attr.aria-expanded]="open()"
+  (click)="toggle()"
+>
+  Notifications <app-unread-badge />
+</button>
+@if (open()) {
+  <div id="notifications-panel" class="panel" data-testid="notifications-panel">
+    <h2>Unread alerts</h2>
+    @if (failed()) {
+      <p role="alert" class="error">Could not load your notifications. Try again later.</p>
+    } @else if (items().length === 0) {
+      <p class="empty">You are all caught up.</p>
+    } @else {
+      <ul>
+        @for (item of items(); track item.id) {
+          <li>
+            <button type="button" data-testid="notification-item" (click)="choose(item)">
+              <span class="top">
+                <app-severity-badge [severity]="item.severity" />
+                <strong>{{ item.campaign_name }}</strong>
+                <time class="when" [attr.datetime]="item.created_at">{{
+                  relativeTime(item.created_at)
+                }}</time>
+              </span>
+              <span class="headline">{{ item.headline }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+}

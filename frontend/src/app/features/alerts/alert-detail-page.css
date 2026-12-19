@@ -54,3 +54,10 @@ td {
   border-radius: 8px;
   background: var(--color-skeleton);
 }
+.workflow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-4);
+}

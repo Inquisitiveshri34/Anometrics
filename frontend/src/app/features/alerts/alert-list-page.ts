@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   type Observable,
   catchError,
+  combineLatest,
   distinctUntilChanged,
   map,
   of,
@@ -12,6 +13,7 @@ import {
 } from 'rxjs';
 import { ALL_ACCOUNTS, AccountContext } from '../../core/account-context';
 import { type AlertPage, type AlertQuery, ApiClient } from '../../core/api/api-client';
+import { ToastService } from '../../core/toast-service';
 import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { SeverityBadge } from '../../shared/components/severity-badge/severity-badge';
 import { formatDay } from '../../shared/format';
@@ -63,6 +65,7 @@ export class AlertListPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly context = inject(AccountContext);
+  private readonly toasts = inject(ToastService);
 
   protected readonly formatDay = formatDay;
   protected readonly statusLabel = statusLabel;
@@ -105,11 +108,16 @@ export class AlertListPage {
     return query;
   });
 
+  /** Bumped after a bulk change so the list is fetched again. */
+  private readonly reload = signal(0);
+
   private readonly block = toSignal(
-    toObservable(this.query).pipe(
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-      switchMap((query) => load(this.api.getAlerts(query))),
-    ),
+    combineLatest([
+      toObservable(this.query).pipe(
+        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      ),
+      toObservable(this.reload),
+    ]).pipe(switchMap(([query]) => load(this.api.getAlerts(query)))),
     { initialValue: LOADING as Block<AlertPage> },
   );
 
@@ -119,11 +127,52 @@ export class AlertListPage {
   protected readonly total = computed(() => this.block().data?.total ?? 0);
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / PAGE_SIZE)));
 
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly bulkBusy = signal(false);
+  protected readonly allSelected = computed(
+    () => this.alerts().length > 0 && this.alerts().every((a) => this.selected().has(a.id)),
+  );
+
   constructor() {
     // Make the header account switcher agree with the list: no `account` key means all accounts.
     if (!this.route.snapshot.queryParamMap.has('account')) {
       this.context.select('', { replaceUrl: true });
     }
+  }
+
+  protected toggle(id: string, checked: boolean): void {
+    this.selected.update((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  protected toggleAll(checked: boolean): void {
+    this.selected.set(checked ? new Set(this.alerts().map((a) => a.id)) : new Set());
+  }
+
+  protected acknowledgeSelected(): void {
+    const ids = [...this.selected()];
+    if (ids.length === 0 || this.bulkBusy()) return;
+    this.bulkBusy.set(true);
+    this.api.bulkAlertStatus({ alert_ids: ids, status: 'acknowledged' }).subscribe({
+      next: (result) => {
+        this.bulkBusy.set(false);
+        this.selected.set(new Set());
+        if (result.failed.length > 0) {
+          this.toasts.show(
+            `${result.updated.length} acknowledged, ${result.failed.length} could not be changed.`,
+          );
+        }
+        this.reload.update((n) => n + 1);
+      },
+      error: () => {
+        this.bulkBusy.set(false);
+        this.toasts.show('Could not acknowledge the selected alerts. Try again.');
+      },
+    });
   }
 
   protected goTo(page: number): void {
