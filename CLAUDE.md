@@ -133,6 +133,7 @@ backend/anometrics/
 - **Shared fixtures:** `backend/tests/conftest.py` and `backend/tests/helpers/` (these support files may evolve; the brief says when).
 - **E2E (locked specs):** `frontend/e2e/tests/*.spec.ts`, using `test` and `expect` from `frontend/e2e/support/fixtures.ts`.
 - Frontend elements used by E2E tests carry the `data-testid` values listed in the briefs. Never rename a test ID once it exists.
+- Keyboard steps in E2E tests (`page.keyboard.press`) must first wait for their target with `expect(...).toBeAttached()` or `toBeVisible()`, because `page.goto` resolves before Angular renders.
 - Deterministic: fixed seeds, injected clocks, no sleeping in tests (backoff bases set to 0 via env).
 
 ## Domain reminders
