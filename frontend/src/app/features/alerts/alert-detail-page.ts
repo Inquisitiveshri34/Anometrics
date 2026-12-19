@@ -12,7 +12,6 @@ import {
   switchMap,
 } from 'rxjs';
 import { type AlertDetail, ApiClient, type Metric, type Series } from '../../core/api/api-client';
-import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { SeverityBadge } from '../../shared/components/severity-badge/severity-badge';
 import { TrendChart } from '../../shared/components/trend-chart/trend-chart';
 import { rangeEndingAt } from '../../shared/date-range';
@@ -94,7 +93,7 @@ export interface EventRow {
 
 @Component({
   selector: 'app-alert-detail-page',
-  imports: [SeverityBadge, TrendChart, EmptyState, RouterLink],
+  imports: [SeverityBadge, TrendChart, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './alert-detail-page.html',
   styleUrl: './alert-detail-page.css',
