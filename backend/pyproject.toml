@@ -13,6 +13,8 @@ dependencies = [
     "sqlalchemy>=2",
     "alembic",
     "psycopg[binary]>=3",
+    "pyyaml>=6.0.5",
+    "jsonschema>=4.26.0",
 ]
 
 [project.scripts]
@@ -27,6 +29,8 @@ dev = [
     "ruff",
     "mypy",
     "import-linter",
+    "types-pyyaml>=6.0.12.20261217",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [build-system]
@@ -35,6 +39,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["anometrics"]
+include = ["anometrics/sources/manifest.schema.json"]
 
 [tool.ruff]
 line-length = 100
@@ -43,7 +48,7 @@ target-version = "py312"
 # The locked acceptance tests and the prescribed conftest are copied verbatim from the
 # PR brief and must not be reformatted or edited, so they are exempt from format/UP017.
 [tool.ruff.format]
-exclude = ["tests/conftest.py", "tests/acceptance/*", "tests/helpers/db.py"]
+exclude = ["tests/conftest.py", "tests/acceptance/*", "tests/helpers/db.py", "tests/helpers/datasets.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "N"]
@@ -52,6 +57,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "N"]
 "tests/acceptance/*" = ["UP017", "E501", "SIM300"]
 "tests/conftest.py" = ["I001"]
 "tests/helpers/db.py" = ["SIM105"]
+"tests/helpers/datasets.py" = ["E501", "I001", "UP017"]
 
 [tool.mypy]
 python_version = "3.12"

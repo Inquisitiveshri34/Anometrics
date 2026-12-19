@@ -11,3 +11,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Backend skeleton with health endpoint, JSON logging, CLI and CI
 - Angular skeleton, Docker Compose stack, frontend CI
 - Initial database schema and migrations
+- Dataset manifest validation and CSV source
