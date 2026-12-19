@@ -1,10 +1,13 @@
+import { authHeader } from '../support/api';
 import { expect, test } from '../support/fixtures';
 
 async function decorStoreAlertId(
   request: import('@playwright/test').APIRequestContext,
   campaign?: string,
 ) {
-  const response = await request.get('/api/v1/alerts?severity=critical&page_size=100');
+  const response = await request.get('/api/v1/alerts?severity=critical&page_size=100', {
+    headers: await authHeader(request),
+  });
   const body = await response.json();
   const alert = body.items.find(
     (a: { account: { name: string }; campaign: { name: string } }) =>

@@ -1,9 +1,11 @@
+import { authHeader } from '../support/api';
 import { expect, test } from '../support/fixtures';
 
 test('opening a campaign by URL switches the header to the campaign account', async ({ page, request }) => {
-  const accounts = await (await request.get('/api/v1/accounts')).json();
+  const headers = await authHeader(request);
+  const accounts = await (await request.get('/api/v1/accounts', { headers })).json();
   const decor = accounts.items.find((a: { name: string }) => a.name === 'Décor Store');
-  const campaigns = await (await request.get(`/api/v1/accounts/${decor.id}/campaigns`)).json();
+  const campaigns = await (await request.get(`/api/v1/accounts/${decor.id}/campaigns`, { headers })).json();
   const campaign = campaigns.items.find((c: { name: string }) => c.name === 'Campaign X');
 
   // Start on the other account, then open the Décor Store campaign directly.
