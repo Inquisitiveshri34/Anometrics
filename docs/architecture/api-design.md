@@ -78,12 +78,12 @@ Validation errors (422) fill `errors` with field-level messages:
 
 | Status | Used for | `code` examples |
 | --- | --- | --- |
-| 400 | Malformed request (bad JSON, bad date format) | `BAD_REQUEST` |
+| 400 | Malformed JSON request body | `BAD_REQUEST` |
 | 401 | Missing/expired/invalid token; bad refresh token | `UNAUTHENTICATED`, `TOKEN_EXPIRED` |
 | 403 | Logged in but not admin on `/admin/*` | `FORBIDDEN` |
 | 404 | Not found **or** outside scope | `NOT_FOUND` |
 | 409 | State conflict | `INVALID_STATUS_TRANSITION`, `JOB_ALREADY_RUNNING` |
-| 422 | Field validation | `VALIDATION_FAILED` |
+| 422 | Field validation, including bad query or path parameters (e.g. a malformed date or UUID) | `VALIDATION_FAILED` |
 | 429 | Login lockout | `TOO_MANY_ATTEMPTS` |
 | 500 | Unexpected error (details only in logs) | `INTERNAL_ERROR` |
 | 503 | Database unavailable (`/ready`) | `NOT_READY` |
@@ -228,7 +228,7 @@ Errors: `401` (same message for unknown email and wrong password), `429`.
 
 **`GET /campaigns/{campaign_id}`** → `id, account_id, account_name, name, status, channel_type, first_active_date, currency_code, time_zone, open_alerts, muted_until`.
 
-**Ranges and implementation notes (PR-11).** `from`/`to` are `YYYY-MM-DD`; a bad date, `from` after `to`, or a range over 400 days is a `422 VALIDATION_FAILED` (FastAPI validates query parameters, so a malformed date is `422`, not `400`). A missing `to` is the last complete day in the account's time zone, a missing `from` is 7 days earlier (90 for series). KPI sums are taken in SQL and ratios come from the sums; a period with no rows at all gives `value: null` / `"—"` rather than zero. `change_pct` is `null` when the previous value is `0` or `null`. `is_good` is true when the change is zero or unknown, or points the good way (more clicks, conversions and CTR; less spend and CPA). Until authentication arrives (PR-17) a temporary scope returns every active account, and the API refuses to start with `ANOMETRICS_ENV=cloud`.
+**Ranges and implementation notes (PR-11).** `from`/`to` are `YYYY-MM-DD`; a bad date, `from` after `to`, or a range over 400 days is a `422 VALIDATION_FAILED` (bad query or path parameters are always `422`; `400` is only for a malformed JSON body). A missing `to` is the last complete day in the account's time zone, a missing `from` is 7 days earlier (90 for series). KPI sums are taken in SQL and ratios come from the sums; a period with no rows at all gives `value: null` / `"—"` rather than zero. `change_pct` is `null` when the previous value is `0` or `null`. `is_good` is true when the change is zero or unknown, or points the good way (more clicks, conversions and CTR; less spend and CPA). Until authentication arrives (PR-17) a temporary scope returns every active account, and the API refuses to start with `ANOMETRICS_ENV=cloud`.
 
 ### 6.4 Campaign series
 
