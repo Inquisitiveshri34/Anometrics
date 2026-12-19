@@ -102,7 +102,7 @@ def test_muted_campaign_sends_no_email(
     assert {r["status"] for r in statuses} == {"skipped_muted"}
 
 
-def test_failed_email_is_counted_on_the_run(
+def test_failed_email_marks_the_run_partial(
     tmp_path: Any, cli: Any, sql: Sql, db: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from anometrics.alerts.mailer import FailingMailer
@@ -110,6 +110,6 @@ def test_failed_email_is_counted_on_the_run(
     alert_id = _seed(tmp_path, cli, sql, monkeypatch)
     sql("DELETE FROM notifications WHERE alert_id = :a AND channel = 'email'", a=alert_id)
     result = NotifyJob(db, mailer=FailingMailer()).run([alert_id])
-    assert result.status == "succeeded" and result.notifications_failed == 2
+    assert result.status == "partial" and result.notifications_failed == 2
     row = sql("SELECT notifications_failed FROM job_runs WHERE id = :r", r=result.run_id)[0]
     assert row["notifications_failed"] == 2

@@ -77,7 +77,7 @@ def seed_demo(
         ).run(as_of=as_of)
         if on_day is not None:
             on_day(as_of, result.status)
-        if result.status != "succeeded":
+        if result.status == "failed":  # `partial` (for example a mail failure) carries on
             raise AnometricsError(
                 f"pipeline for {as_of} finished {result.status}; seeding stopped", "SEED_FAILED"
             )

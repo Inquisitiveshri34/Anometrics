@@ -81,9 +81,9 @@ class NotifyJob:
             self._finish(run_id, "failed", error_code=code, error_message=str(exc)[:2000])
             return NotifyResult(run_id, "failed")
         sent += emailed
-        # A mail failure is recorded (notification row, run counter, log) but is not a failed
-        # run: the in-app notification is the primary channel and the pipeline carries on.
-        status = "succeeded"
+        # A mail failure is recorded (notification row, run counter, log) and marks the run
+        # `partial`; it is not `failed`, because the in-app notification went out regardless.
+        status = "partial" if failed else "succeeded"
         self._finish(run_id, status, notifications_sent=sent, notifications_failed=failed)
         _log.info("notify finished", alerts=len(alert_ids), notifications_sent=sent, failed=failed)
         return NotifyResult(run_id, status, sent, failed)

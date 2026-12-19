@@ -125,6 +125,8 @@ def _load_active(session: Session, campaign_id: uuid.UUID, day: date) -> list[Ac
     ]
 
 
+# A replay passes the simulated time as `:at`; live runs pass NULL and get the database clock.
+_NOW = "COALESCE(CAST(:at AS timestamptz), now())"
 # The stored text does not use links; the email renderer gets the real ones from the notify job.
 _NO_LINKS = tpl.Links(alert_url="", campaign_url="", mute_url="", settings_url="")
 _PERSISTENCE_LOOKBACK_DAYS = 30
@@ -231,13 +233,14 @@ def _event(
     event_type: str,
     from_value: str | None = None,
     to_value: str | None = None,
+    at: datetime | None = None,
 ) -> None:
     session.execute(
         text(
-            "INSERT INTO alert_events (alert_id, event_type, from_value, to_value) "
-            "VALUES (:a, :t, :f, :v)"
+            "INSERT INTO alert_events (alert_id, event_type, from_value, to_value, created_at) "
+            "VALUES (:a, :t, :f, :v, " + _NOW + ")"
         ),
-        {"a": alert_id, "t": event_type, "f": from_value, "v": to_value},
+        {"a": alert_id, "t": event_type, "f": from_value, "v": to_value, "at": at},
     )
 
 
@@ -248,12 +251,14 @@ def sync_alert(
     *,
     changed_anomaly_ids: set[uuid.UUID],
     muted_now: bool,
+    at: datetime | None = None,
 ) -> AlertSync:
     """Bring the alert of `(campaign, metric_date)` in line with its active anomalies.
 
     `changed_anomaly_ids` are the anomalies created or reactivated by this run; they produce
     `anomaly_added` events on an alert that already existed. Calling this again with nothing
-    changed writes nothing.
+    changed writes nothing. `at` is the simulated time of a replay (`--as-of`); without it the
+    database clock stamps everything.
     """
     active = _load_active(session, campaign.id, metric_date)
     existing = session.execute(
@@ -269,12 +274,12 @@ def sync_alert(
             return AlertSync(alert_id=None)  # nothing to retract
         session.execute(
             text(
-                "UPDATE alerts SET status = 'retracted', status_changed_at = now(), "
-                "  updated_at = now() WHERE id = :id"
+                "UPDATE alerts SET status = 'retracted', "
+                "  status_changed_at = " + _NOW + ", updated_at = " + _NOW + " WHERE id = :id"
             ),
-            {"id": existing[0]},
+            {"id": existing[0], "at": at},
         )
-        _event(session, existing[0], "retracted", existing[2], "retracted")
+        _event(session, existing[0], "retracted", existing[2], "retracted", at=at)
         return AlertSync(alert_id=existing[0], retracted=True)
 
     severity, lead, text_headline, what_to_check = render_stored_text(
@@ -285,8 +290,10 @@ def sync_alert(
         alert_id = session.execute(
             text(
                 "INSERT INTO alerts (account_id, campaign_id, metric_date, severity, "
-                "  headline_metric, headline, what_to_check, status, is_muted) "
-                "VALUES (:acc, :c, :d, :sev, :hm, :h, :w, 'open', :muted) RETURNING id"
+                "  headline_metric, headline, what_to_check, status, is_muted, created_at, "
+                "  updated_at, status_changed_at) "
+                "VALUES (:acc, :c, :d, :sev, :hm, :h, :w, 'open', :muted, "
+                "  " + _NOW + ", " + _NOW + ", " + _NOW + ") RETURNING id"
             ),
             {
                 "acc": campaign.account_id,
@@ -297,11 +304,12 @@ def sync_alert(
                 "h": text_headline,
                 "w": what_to_check,
                 "muted": muted_now,
+                "at": at,
             },
         ).scalar_one()
-        _event(session, alert_id, "created", None, severity.value)
+        _event(session, alert_id, "created", None, severity.value, at=at)
         if muted_now:
-            _event(session, alert_id, "muted")
+            _event(session, alert_id, "muted", at=at)
         _attach(session, alert_id, active)
         return AlertSync(alert_id=alert_id, created=True, severity=severity, is_muted=muted_now)
 
@@ -311,31 +319,31 @@ def sync_alert(
         # Its anomalies are back: reopen, and treat it like a new alert for notifying.
         session.execute(
             text(
-                "UPDATE alerts SET status = 'open', status_changed_at = now(), "
-                "  updated_at = now() WHERE id = :id"
+                "UPDATE alerts SET status = 'open', "
+                "  status_changed_at = " + _NOW + ", updated_at = " + _NOW + " WHERE id = :id"
             ),
-            {"id": alert_id},
+            {"id": alert_id, "at": at},
         )
-        _event(session, alert_id, "status_changed", "retracted", "open")
+        _event(session, alert_id, "status_changed", "retracted", "open", at=at)
         previous = None
 
     for anomaly in active:
         if anomaly.id in changed_anomaly_ids:
-            _event(session, alert_id, "anomaly_added", None, anomaly.metric.value)
+            _event(session, alert_id, "anomaly_added", None, anomaly.metric.value, at=at)
     if previous is not None and SEVERITY_RANK[severity] > SEVERITY_RANK[previous]:
-        _event(session, alert_id, "severity_increased", previous.value, severity.value)
+        _event(session, alert_id, "severity_increased", previous.value, severity.value, at=at)
 
     if muted_now and not _is_flagged_muted(session, alert_id):
         session.execute(
-            text("UPDATE alerts SET is_muted = true, updated_at = now() WHERE id = :id"),
-            {"id": alert_id},
+            text("UPDATE alerts SET is_muted = true, updated_at = " + _NOW + " WHERE id = :id"),
+            {"id": alert_id, "at": at},
         )
-        _event(session, alert_id, "muted")
+        _event(session, alert_id, "muted", at=at)
 
     session.execute(
         text(
             "UPDATE alerts SET severity = :sev, headline_metric = :hm, headline = :h, "
-            "  what_to_check = :w, updated_at = now() "
+            "  what_to_check = :w, updated_at = " + _NOW + " "
             "WHERE id = :id AND (severity, headline_metric, headline, what_to_check) "
             "  IS DISTINCT FROM (CAST(:sev AS text), CAST(:hm AS text), CAST(:h AS text), "
             "  CAST(:w AS text))"
@@ -346,6 +354,7 @@ def sync_alert(
             "hm": lead.metric.value,
             "h": text_headline,
             "w": what_to_check,
+            "at": at,
         },
     )
     _attach(session, alert_id, active)
