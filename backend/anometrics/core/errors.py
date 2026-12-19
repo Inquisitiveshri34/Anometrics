@@ -21,3 +21,11 @@ class SourceError(AnometricsError):
 
 class LockNotAcquired(AnometricsError):  # noqa: N818 - name fixed by the PR brief
     code = "LOCK_NOT_ACQUIRED"
+
+
+class TokenExpired(AnometricsError):  # noqa: N818 - name fixed by the PR brief
+    code = "TOKEN_EXPIRED"
+
+
+class TokenInvalid(AnometricsError):  # noqa: N818 - name fixed by the PR brief
+    code = "UNAUTHENTICATED"

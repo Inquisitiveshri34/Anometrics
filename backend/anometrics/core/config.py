@@ -5,7 +5,11 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Fixed key for `local` and `ci` only; `ANOMETRICS_ENV=cloud` refuses to start without a real one.
+DEV_JWT_SIGNING_KEY = "dev-only-not-secret-dev-only-not-secret"
 
 
 class Settings(BaseSettings):
@@ -20,6 +24,23 @@ class Settings(BaseSettings):
     database_url_test: str = (
         "postgresql+psycopg://anometrics:anometrics@localhost:5432/anometrics_test"
     )
+    jwt_signing_key: str = ""
+    access_token_minutes: int = 15
+    refresh_token_days: int = 7
+    demo_password: str = "demo-password-123"
+
+    @model_validator(mode="after")
+    def _check_signing_key(self) -> Settings:
+        if not self.jwt_signing_key:
+            if self.anometrics_env == "cloud":
+                raise ValueError("JWT_SIGNING_KEY is required when ANOMETRICS_ENV=cloud")
+            self.jwt_signing_key = DEV_JWT_SIGNING_KEY
+        return self
+
+    @property
+    def cookie_secure(self) -> bool:
+        """The refresh cookie is `Secure` only in the cloud (local development is plain HTTP)."""
+        return self.anometrics_env == "cloud"
 
 
 @lru_cache
