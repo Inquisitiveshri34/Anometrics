@@ -150,3 +150,34 @@ describe('authInterceptor', () => {
     expect(session.isSignedIn()).toBe(true);
   });
 });
+
+describe('authInterceptor and scope errors', () => {
+  it('never signs the user out or redirects for a 404 or 403 on a resource', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const http = TestBed.inject(HttpClient);
+    const controller = TestBed.inject(HttpTestingController);
+    const session = TestBed.inject(AuthSession);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    session.accessToken.set('tok');
+    session.user.set(USER);
+
+    for (const status of [404, 403]) {
+      let seen = 0;
+      http.get('/api/v1/alerts/other-users-alert').subscribe({ error: (e) => (seen = e.status) });
+      controller
+        .expectOne('/api/v1/alerts/other-users-alert')
+        .flush({ code: 'NOT_FOUND' }, { status, statusText: 'x' });
+      expect(seen).toBe(status);
+    }
+    controller.expectNone('/api/v1/auth/refresh');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(session.isSignedIn()).toBe(true);
+    controller.verify();
+  });
+});

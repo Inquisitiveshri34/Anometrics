@@ -217,3 +217,41 @@ def test_e2e_fixture_creates_the_users_and_is_idempotent(db, tmp_path, cli, sql)
         ("meera@example.com", ["ACC1"], False),
         ("sana@example.com", ["ACC1", "ACC2"], False),
     ]
+
+
+def test_out_of_scope_reads_are_404_never_403_and_match_unknown_ids(tmp_path, cli, api, sql):
+    quick_seed(cli, tmp_path)
+    cli("users", "add", "meera@example.com", "--password", PASSWORD)
+    cli("users", "link", "meera@example.com", "--account", "ACC1")
+    headers = {"Authorization": f"Bearer {_login(api).json()['access_token']}"}
+    acc2 = str(sql("SELECT id FROM accounts WHERE external_id='ACC2'")[0]["id"])
+    c3 = str(sql("SELECT id FROM campaigns WHERE external_id='C3'")[0]["id"])
+    alert = str(
+        sql(
+            "SELECT a.id FROM alerts a JOIN accounts x ON x.id = a.account_id "
+            "WHERE x.external_id='ACC2' LIMIT 1"
+        )[0]["id"]
+    )
+    missing = "00000000-0000-0000-0000-000000000000"
+
+    def paths(account, campaign, alert_id):
+        return [
+            f"/accounts/{account}",
+            f"/accounts/{account}/kpis",
+            f"/accounts/{account}/campaigns",
+            f"/campaigns/{campaign}",
+            f"/campaigns/{campaign}/series?metric=cost",
+            f"/alerts/{alert_id}",
+        ]
+
+    foreign = [api.get(p, auth=False, headers=headers) for p in paths(acc2, c3, alert)]
+    unknown = [api.get(p, auth=False, headers=headers) for p in paths(missing, missing, missing)]
+    for out_of_scope, nothing in zip(foreign, unknown, strict=True):
+        assert out_of_scope.status_code == nothing.status_code == 404
+        assert out_of_scope.json()["code"] == nothing.json()["code"] == "NOT_FOUND"
+        assert out_of_scope.json()["title"] == nothing.json()["title"]
+
+    # List filters naming something out of scope return nothing, not an error.
+    for params in ({"account_id": acc2}, {"campaign_id": c3}):
+        listed = api.get("/alerts", auth=False, headers=headers, params=params)
+        assert listed.status_code == 200 and listed.json()["items"] == []

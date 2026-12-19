@@ -61,6 +61,7 @@ export class AccountContext {
         this.list.set(sorted);
         this.failedToLoad.set(false);
         this.loaded.set(true);
+        this.dropUnknownAccountFromUrl(sorted);
       },
       error: () => {
         // The error interceptor already told the user; allow a retry on the next load().
@@ -85,6 +86,19 @@ export class AccountContext {
       queryParamsHandling: 'merge',
       replaceUrl: options.replaceUrl ?? false,
     });
+  }
+
+  /**
+   * `?account=` may name an account this user cannot see (a pasted link from someone else). It is
+   * ignored for the selection already; this also replaces it in the URL with the fallback, so
+   * links and the navigation do not carry a foreign id around.
+   */
+  private dropUnknownAccountFromUrl(accounts: readonly Account[]): void {
+    this.readUrl();
+    const wanted = this.urlAccount();
+    if (accounts.length === 0 || wanted === null || wanted === ALL_ACCOUNTS) return;
+    if (accounts.some((account) => account.id === wanted)) return;
+    this.select(accounts[0].id, { replaceUrl: true });
   }
 
   private readUrl(): void {
