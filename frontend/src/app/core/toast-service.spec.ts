@@ -34,3 +34,22 @@ describe('ToastService', () => {
     expect(toasts.toasts().map((t) => t.message)).toEqual(['b']);
   });
 });
+
+describe('ToastService kinds', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('shows errors as `error` and confirmations as `success`', () => {
+    const toasts = TestBed.inject(ToastService);
+    toasts.show('Something failed');
+    toasts.success('Saved');
+    expect(toasts.toasts().map((t) => t.kind)).toEqual(['error', 'success']);
+  });
+
+  it('does not merge an error and a success with the same words', () => {
+    const toasts = TestBed.inject(ToastService);
+    toasts.show('Done');
+    toasts.success('Done');
+    expect(toasts.toasts()).toHaveLength(2);
+  });
+});

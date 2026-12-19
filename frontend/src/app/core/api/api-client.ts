@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { NOT_FOUND_IS_HANDLED } from '../error-interceptor';
+import { ERROR_IS_HANDLED, NOT_FOUND_IS_HANDLED } from '../error-interceptor';
 import type { components, paths } from './schema';
 
 type Schemas = components['schemas'];
@@ -22,6 +22,9 @@ export type Mute = Schemas['MuteOut'];
 export type MuteDays = Schemas['MuteCreate']['days'];
 export type NotificationItem = Schemas['NotificationItem'];
 export type NotificationPage = Schemas['Page_NotificationItem_'];
+export type Settings = Schemas['SettingsOut'];
+export type SettingsRequest = Schemas['SettingsIn'];
+export type SettingsHistoryPage = Schemas['Page_SettingsHistoryItem_'];
 export type AlertQuery = NonNullable<paths['/api/v1/alerts']['get']['parameters']['query']>;
 
 /** Optional date range (YYYY-MM-DD, inclusive); omitted bounds use the API defaults. */
@@ -33,6 +36,9 @@ export interface DateRangeQuery {
 const BASE = '/api/v1';
 /** Detail pages show a not-found page themselves, so a 404 should not also toast. */
 const DETAIL_CONTEXT = new HttpContext().set(NOT_FOUND_IS_HANDLED, true);
+
+/** The caller shows its own message when the request fails, so no generic toast as well. */
+const OWN_ERROR_CONTEXT = new HttpContext().set(ERROR_IS_HANDLED, true);
 
 type ParamValue =
   string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
@@ -89,22 +95,29 @@ export class ApiClient {
   }
 
   changeAlertStatus(id: string, change: AlertStatusChange): Observable<AlertDetail> {
-    return this.http.patch<AlertDetail>(`${BASE}/alerts/${id}`, change);
-  }
-
-  bulkAlertStatus(request: BulkStatusRequest): Observable<BulkStatusResult> {
-    return this.http.post<BulkStatusResult>(`${BASE}/alerts/bulk-status`, request);
-  }
-
-  muteCampaign(id: string, days: MuteDays, reason?: string): Observable<Mute> {
-    return this.http.post<Mute>(`${BASE}/campaigns/${id}/mutes`, {
-      days,
-      reason: reason || null,
+    return this.http.patch<AlertDetail>(`${BASE}/alerts/${id}`, change, {
+      context: OWN_ERROR_CONTEXT,
     });
   }
 
+  bulkAlertStatus(request: BulkStatusRequest): Observable<BulkStatusResult> {
+    return this.http.post<BulkStatusResult>(`${BASE}/alerts/bulk-status`, request, {
+      context: OWN_ERROR_CONTEXT,
+    });
+  }
+
+  muteCampaign(id: string, days: MuteDays, reason?: string): Observable<Mute> {
+    return this.http.post<Mute>(
+      `${BASE}/campaigns/${id}/mutes`,
+      { days, reason: reason || null },
+      { context: OWN_ERROR_CONTEXT },
+    );
+  }
+
   endMute(campaignId: string, muteId: string): Observable<void> {
-    return this.http.delete<void>(`${BASE}/campaigns/${campaignId}/mutes/${muteId}`);
+    return this.http.delete<void>(`${BASE}/campaigns/${campaignId}/mutes/${muteId}`, {
+      context: OWN_ERROR_CONTEXT,
+    });
   }
 
   getNotifications(query: { unread?: boolean; page?: number } = {}): Observable<NotificationPage> {
@@ -119,5 +132,22 @@ export class ApiClient {
 
   markNotificationRead(id: string): Observable<void> {
     return this.http.post<void>(`${BASE}/notifications/${id}/read`, null);
+  }
+
+  getSettings(accountId: string): Observable<Settings> {
+    return this.http.get<Settings>(`${BASE}/accounts/${accountId}/settings`);
+  }
+
+  /** The page shows 422 field errors and any other failure itself. */
+  putSettings(accountId: string, body: SettingsRequest): Observable<Settings> {
+    return this.http.put<Settings>(`${BASE}/accounts/${accountId}/settings`, body, {
+      context: OWN_ERROR_CONTEXT,
+    });
+  }
+
+  getSettingsHistory(accountId: string, page = 1): Observable<SettingsHistoryPage> {
+    return this.http.get<SettingsHistoryPage>(`${BASE}/accounts/${accountId}/settings/history`, {
+      params: toParams({ page }),
+    });
   }
 }

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { NOT_FOUND_IS_HANDLED } from '../error-interceptor';
+import { ERROR_IS_HANDLED, NOT_FOUND_IS_HANDLED } from '../error-interceptor';
 import { ApiClient } from './api-client';
 
 describe('ApiClient', () => {
@@ -90,5 +90,26 @@ describe('ApiClient', () => {
     expect(handled('/api/v1/alerts/x1')).toBe(true);
     expect(handled('/api/v1/campaigns/c1')).toBe(true);
     expect(handled('/api/v1/accounts/a1')).toBe(false);
+  });
+
+  it('marks the requests whose caller shows its own error, and only those', () => {
+    const own = (url: string, method: string) =>
+      http
+        .expectOne((r) => r.url === url && r.method === method)
+        .request.context.get(ERROR_IS_HANDLED);
+    client.putSettings('a1', {} as never).subscribe({ error: () => undefined });
+    client.changeAlertStatus('x1', { status: 'acknowledged' } as never).subscribe();
+    client.bulkAlertStatus({ alert_ids: [], status: 'acknowledged' } as never).subscribe();
+    client.muteCampaign('c1', 1).subscribe();
+    client.endMute('c1', 'm1').subscribe();
+    client.getAlerts().subscribe();
+    client.getSettings('a1').subscribe();
+    expect(own('/api/v1/accounts/a1/settings', 'PUT')).toBe(true);
+    expect(own('/api/v1/alerts/x1', 'PATCH')).toBe(true);
+    expect(own('/api/v1/alerts/bulk-status', 'POST')).toBe(true);
+    expect(own('/api/v1/campaigns/c1/mutes', 'POST')).toBe(true);
+    expect(own('/api/v1/campaigns/c1/mutes/m1', 'DELETE')).toBe(true);
+    expect(own('/api/v1/alerts', 'GET')).toBe(false);
+    expect(own('/api/v1/accounts/a1/settings', 'GET')).toBe(false);
   });
 });

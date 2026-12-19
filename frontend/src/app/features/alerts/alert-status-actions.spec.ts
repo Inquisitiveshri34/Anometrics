@@ -1,8 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type AlertDetail } from '../../core/api/api-client';
+import { errorInterceptor } from '../../core/error-interceptor';
+import { ToastService } from '../../core/toast-service';
 import { AlertStatusActions, allowedStatuses } from './alert-status-actions';
 
 @Component({
@@ -95,5 +97,51 @@ describe('AlertStatusActions', () => {
     fixture.detectChanges();
     expect(byId('status-note')).toBeNull();
     http.verify();
+  });
+});
+
+describe('AlertStatusActions failures (with the error interceptor)', () => {
+  function failWith(status: number, body: object) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const byId = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    byId('status-acknowledge')?.click();
+    fixture.detectChanges();
+    byId('status-confirm')?.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/alerts/a1')
+      .flush(body, { status, statusText: 'x' });
+    return TestBed.inject(ToastService)
+      .toasts()
+      .map((t) => t.message);
+  }
+
+  it('shows the server detail of a 409 as the one toast', () => {
+    expect(
+      failWith(409, {
+        code: 'INVALID_STATUS_TRANSITION',
+        title: 'That status change is not allowed',
+        detail: 'An acknowledged alert cannot be acknowledged again.',
+      }),
+    ).toEqual(['An acknowledged alert cannot be acknowledged again.']);
+  });
+
+  it('shows its own message for a 500, even when the body has a detail', () => {
+    expect(failWith(500, { detail: 'Traceback (most recent call last)' })).toEqual([
+      'Could not change the alert status. Try again.',
+    ]);
+  });
+
+  it('shows its own message when a client error has no detail', () => {
+    expect(failWith(409, { title: 'Conflict' })).toEqual([
+      'Could not change the alert status. Try again.',
+    ]);
   });
 });

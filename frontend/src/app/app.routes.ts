@@ -27,6 +27,11 @@ export const routes: Routes = [
         path: 'alerts',
         loadChildren: () => import('./features/alerts/alerts.routes').then((m) => m.ALERTS_ROUTES),
       },
+      {
+        path: 'settings',
+        loadChildren: () =>
+          import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
+      },
     ],
   },
 ];

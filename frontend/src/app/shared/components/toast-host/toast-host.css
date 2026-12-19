@@ -26,6 +26,11 @@
   border-radius: 6px;
 }
 
+/* White on #067647 is 5.4:1, above the 4.5:1 AA minimum. */
+.toast.success {
+  background: var(--color-good);
+}
+
 button {
   font: inherit;
   color: inherit;

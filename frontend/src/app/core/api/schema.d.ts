@@ -72,6 +72,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_api_v1_accounts__account_id__settings_get"];
+        /** Put Settings */
+        put: operations["put_settings_api_v1_accounts__account_id__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/settings/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get History */
+        get: operations["get_history_api_v1_accounts__account_id__settings_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts": {
         parameters: {
             query?: never;
@@ -589,6 +624,20 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** Channels */
+        Channels: {
+            /** Email */
+            email: boolean;
+            /**
+             * Email Min Severity
+             * @enum {string}
+             */
+            email_min_severity: "info" | "warning" | "critical";
+            /** Email Recipients */
+            email_recipients: string[];
+            /** In App */
+            in_app: boolean;
+        };
         /**
          * DateRange
          * @description Inclusive date range; `from` is a Python keyword, so the field is aliased.
@@ -700,6 +749,19 @@ export interface components {
          * @enum {string}
          */
         Metric: "cost" | "clicks" | "impressions" | "ctr" | "cpc" | "conversions" | "cvr" | "cpa";
+        /** MinVolume */
+        MinVolume: {
+            /** Clicks For Cpc */
+            clicks_for_cpc: number;
+            /** Clicks For Cvr */
+            clicks_for_cvr: number;
+            /** Conversions */
+            conversions: number;
+            /** Cost */
+            cost: number;
+            /** Impressions For Ctr */
+            impressions_for_ctr: number;
+        };
         /** MuteCreate */
         MuteCreate: {
             /**
@@ -825,6 +887,17 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[SettingsHistoryItem] */
+        Page_SettingsHistoryItem_: {
+            /** Items */
+            items: components["schemas"]["SettingsHistoryItem"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** RefOut */
         RefOut: {
             /**
@@ -882,6 +955,69 @@ export interface components {
             /** Window Days */
             window_days: number;
         };
+        /** SettingsHistoryItem */
+        SettingsHistoryItem: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Changed By */
+            changed_by: string | null;
+            /** Field */
+            field: string;
+            /** New Value */
+            new_value: unknown;
+            /** Old Value */
+            old_value: unknown;
+        };
+        /**
+         * SettingsIn
+         * @description The full object: PUT replaces every field.
+         */
+        SettingsIn: {
+            channels: components["schemas"]["Channels"];
+            /** Conversion Lag Days */
+            conversion_lag_days: number;
+            /** Lookback Days */
+            lookback_days: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "zscore" | "mad";
+            /** Min History Days */
+            min_history_days: number;
+            min_volume: components["schemas"]["MinVolume"];
+            /** Threshold */
+            threshold: number;
+            /** Window Days */
+            window_days: number;
+            zero_conversion: components["schemas"]["ZeroConversion"];
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            channels: components["schemas"]["Channels"];
+            /** Conversion Lag Days */
+            conversion_lag_days: number;
+            /** Lookback Days */
+            lookback_days: number;
+            /** Method */
+            method: string;
+            /** Min History Days */
+            min_history_days: number;
+            min_volume: components["schemas"]["MinVolume"];
+            /** Threshold */
+            threshold: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Window Days */
+            window_days: number;
+            zero_conversion: components["schemas"]["ZeroConversion"];
+        };
         /**
          * Severity
          * @enum {string}
@@ -929,6 +1065,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** ZeroConversion */
+        ZeroConversion: {
+            /** Min Baseline */
+            min_baseline: number;
+            /** Min Click Share */
+            min_click_share: number;
         };
     };
     responses: never;
@@ -1072,6 +1215,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KpisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_v1_accounts__account_id__settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_settings_api_v1_accounts__account_id__settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_v1_accounts__account_id__settings_history_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SettingsHistoryItem_"];
                 };
             };
             /** @description Validation Error */

@@ -380,7 +380,7 @@ Email recipients are partly masked in API responses (`m***@example.com`); an in-
 }
 ```
 
-`PUT` takes the same shape (all fields required) and returns it; validation errors are 422 with field paths such as `min_volume.clicks_for_cvr`. Changes are logged to `settings_history` and apply from the next detect run.
+`PUT` takes the same shape (all fields required, unknown fields rejected) and returns it; validation errors are 422 with field paths such as `min_volume.clicks_for_cvr`. Changes are logged to `settings_history` (one row per changed field, field = `detection_settings` column name, so the minimum cost appears as `min_cost_micros`) and apply from the next detect run. `GET .../settings/history` is paginated, newest first: `field, old_value, new_value, changed_by` (email), `changed_at`.
 
 ### 6.8 Job runs and status
 

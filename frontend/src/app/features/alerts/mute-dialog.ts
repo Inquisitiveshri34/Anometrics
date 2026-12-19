@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { ApiClient, type MuteDays } from '../../core/api/api-client';
+import { ownErrorMessage } from '../../core/error-interceptor';
 import { ToastService } from '../../core/toast-service';
 import { formatDate } from '../../shared/format';
 
@@ -77,9 +78,9 @@ export class MuteDialog {
         this.active.set({ id: mute.id, until: mute.ends_at });
         this.changed.emit();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving.set(false);
-        this.toasts.show('Could not mute the campaign. Try again.');
+        this.toasts.show(ownErrorMessage(error, 'Could not mute the campaign. Try again.'));
       },
     });
   }
@@ -94,9 +95,9 @@ export class MuteDialog {
         this.active.set(null);
         this.changed.emit();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving.set(false);
-        this.toasts.show('Could not end the mute. Try again.');
+        this.toasts.show(ownErrorMessage(error, 'Could not end the mute. Try again.'));
       },
     });
   }

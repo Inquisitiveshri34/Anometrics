@@ -690,6 +690,44 @@
         "title": "CampaignRowOut",
         "type": "object"
       },
+      "Channels": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          },
+          "email_min_severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Email Min Severity",
+            "type": "string"
+          },
+          "email_recipients": {
+            "items": {
+              "format": "email",
+              "type": "string"
+            },
+            "title": "Email Recipients",
+            "type": "array"
+          },
+          "in_app": {
+            "title": "In App",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "in_app",
+          "email",
+          "email_min_severity",
+          "email_recipients"
+        ],
+        "title": "Channels",
+        "type": "object"
+      },
       "DateRange": {
         "description": "Inclusive date range; `from` is a Python keyword, so the field is aliased.",
         "properties": {
@@ -962,6 +1000,45 @@
         ],
         "title": "Metric",
         "type": "string"
+      },
+      "MinVolume": {
+        "additionalProperties": false,
+        "properties": {
+          "clicks_for_cpc": {
+            "minimum": 0.0,
+            "title": "Clicks For Cpc",
+            "type": "integer"
+          },
+          "clicks_for_cvr": {
+            "minimum": 0.0,
+            "title": "Clicks For Cvr",
+            "type": "integer"
+          },
+          "conversions": {
+            "minimum": 0.0,
+            "title": "Conversions",
+            "type": "number"
+          },
+          "cost": {
+            "minimum": 0.0,
+            "title": "Cost",
+            "type": "number"
+          },
+          "impressions_for_ctr": {
+            "minimum": 0.0,
+            "title": "Impressions For Ctr",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "impressions_for_ctr",
+          "clicks_for_cpc",
+          "clicks_for_cvr",
+          "conversions",
+          "cost"
+        ],
+        "title": "MinVolume",
+        "type": "object"
       },
       "MuteCreate": {
         "additionalProperties": false,
@@ -1276,6 +1353,37 @@
         "title": "Page[NotificationItem]",
         "type": "object"
       },
+      "Page_SettingsHistoryItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsHistoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "title": "Page[SettingsHistoryItem]",
+        "type": "object"
+      },
       "RefOut": {
         "properties": {
           "id": {
@@ -1441,6 +1549,165 @@
         "title": "SeriesSettingsOut",
         "type": "object"
       },
+      "SettingsHistoryItem": {
+        "properties": {
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "new_value": {
+            "title": "New Value"
+          },
+          "old_value": {
+            "title": "Old Value"
+          }
+        },
+        "required": [
+          "field",
+          "old_value",
+          "new_value",
+          "changed_by",
+          "changed_at"
+        ],
+        "title": "SettingsHistoryItem",
+        "type": "object"
+      },
+      "SettingsIn": {
+        "additionalProperties": false,
+        "description": "The full object: PUT replaces every field.",
+        "properties": {
+          "channels": {
+            "$ref": "#/components/schemas/Channels"
+          },
+          "conversion_lag_days": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Conversion Lag Days",
+            "type": "integer"
+          },
+          "lookback_days": {
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Lookback Days",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "zscore",
+              "mad"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "min_history_days": {
+            "maximum": 56.0,
+            "minimum": 5.0,
+            "title": "Min History Days",
+            "type": "integer"
+          },
+          "min_volume": {
+            "$ref": "#/components/schemas/MinVolume"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "window_days": {
+            "maximum": 56.0,
+            "minimum": 7.0,
+            "title": "Window Days",
+            "type": "integer"
+          },
+          "zero_conversion": {
+            "$ref": "#/components/schemas/ZeroConversion"
+          }
+        },
+        "required": [
+          "method",
+          "window_days",
+          "threshold",
+          "min_history_days",
+          "lookback_days",
+          "conversion_lag_days",
+          "min_volume",
+          "zero_conversion",
+          "channels"
+        ],
+        "title": "SettingsIn",
+        "type": "object"
+      },
+      "SettingsOut": {
+        "properties": {
+          "channels": {
+            "$ref": "#/components/schemas/Channels"
+          },
+          "conversion_lag_days": {
+            "title": "Conversion Lag Days",
+            "type": "integer"
+          },
+          "lookback_days": {
+            "title": "Lookback Days",
+            "type": "integer"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "min_history_days": {
+            "title": "Min History Days",
+            "type": "integer"
+          },
+          "min_volume": {
+            "$ref": "#/components/schemas/MinVolume"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          },
+          "zero_conversion": {
+            "$ref": "#/components/schemas/ZeroConversion"
+          }
+        },
+        "required": [
+          "method",
+          "window_days",
+          "threshold",
+          "min_history_days",
+          "lookback_days",
+          "conversion_lag_days",
+          "min_volume",
+          "zero_conversion",
+          "channels",
+          "updated_at"
+        ],
+        "title": "SettingsOut",
+        "type": "object"
+      },
       "Severity": {
         "enum": [
           "info",
@@ -1558,6 +1825,28 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ZeroConversion": {
+        "additionalProperties": false,
+        "properties": {
+          "min_baseline": {
+            "minimum": 0.0,
+            "title": "Min Baseline",
+            "type": "number"
+          },
+          "min_click_share": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Click Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min_baseline",
+          "min_click_share"
+        ],
+        "title": "ZeroConversion",
         "type": "object"
       }
     }
@@ -1935,6 +2224,214 @@
         "summary": "Get Kpis",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/settings": {
+      "get": {
+        "operationId": "get_settings_api_v1_accounts__account_id__settings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "put_settings_api_v1_accounts__account_id__settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/settings/history": {
+      "get": {
+        "operationId": "get_history_api_v1_accounts__account_id__settings_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_SettingsHistoryItem_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get History",
+        "tags": [
+          "settings"
         ]
       }
     },
