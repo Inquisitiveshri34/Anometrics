@@ -1,0 +1,18 @@
+.badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.critical {
+  color: var(--color-critical);
+}
+.warning {
+  color: var(--color-warning);
+}
+.info {
+  color: var(--color-info);
+}

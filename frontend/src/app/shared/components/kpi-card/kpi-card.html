@@ -1,0 +1,12 @@
+<section class="card" [attr.aria-busy]="loading()">
+  <h3>{{ label() }}</h3>
+  @if (loading()) {
+    <div class="skeleton value-skeleton" data-testid="kpi-skeleton"></div>
+    <div class="skeleton change-skeleton"></div>
+  } @else {
+    <p class="value" data-testid="kpi-value">{{ value() }}</p>
+    <p class="change" [class]="'change ' + change().tone" data-testid="kpi-change">
+      {{ change().text }}
+    </p>
+  }
+</section>

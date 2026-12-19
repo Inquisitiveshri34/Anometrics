@@ -1,0 +1,17 @@
+<section data-testid="latest-alerts" aria-labelledby="latest-alerts-title">
+  <h2 id="latest-alerts-title">Latest open alerts</h2>
+  @if (loading()) {
+    <p>Loading alerts…</p>
+  } @else {
+    <ul class="alert-list">
+      @for (alert of alerts(); track alert.id) {
+        <li data-testid="latest-alert">
+          <app-severity-badge [severity]="alert.severity" />
+          <a [routerLink]="['/alerts', alert.id]">{{ alert.headline }}</a>
+        </li>
+      } @empty {
+        <li class="empty">No open alerts</li>
+      }
+    </ul>
+  }
+</section>
