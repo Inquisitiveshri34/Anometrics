@@ -22,6 +22,7 @@ test('choosing an account is kept in the URL', async ({ page }) => {
 
 test('the first Tab focuses the skip link, which moves focus to the main content', async ({ page }) => {
   await page.goto('/overview');
+  await expect(page.getByTestId('skip-link')).toBeAttached();
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('skip-link')).toBeFocused();
   await page.keyboard.press('Enter');
