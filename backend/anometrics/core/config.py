@@ -15,6 +15,10 @@ class Settings(BaseSettings):
 
     anometrics_env: Literal["local", "ci", "cloud"] = "local"
     log_level: str = "INFO"
+    database_url: str = "postgresql+psycopg://anometrics:anometrics@localhost:5432/anometrics"
+    database_url_test: str = (
+        "postgresql+psycopg://anometrics:anometrics@localhost:5432/anometrics_test"
+    )
 
 
 @lru_cache

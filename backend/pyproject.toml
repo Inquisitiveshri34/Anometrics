@@ -10,6 +10,9 @@ dependencies = [
     "pydantic-settings",
     "structlog",
     "typer",
+    "sqlalchemy>=2",
+    "alembic",
+    "psycopg[binary]>=3",
 ]
 
 [project.scripts]
@@ -40,13 +43,15 @@ target-version = "py312"
 # The locked acceptance tests and the prescribed conftest are copied verbatim from the
 # PR brief and must not be reformatted or edited, so they are exempt from format/UP017.
 [tool.ruff.format]
-exclude = ["tests/conftest.py", "tests/acceptance/*"]
+exclude = ["tests/conftest.py", "tests/acceptance/*", "tests/helpers/db.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "N"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/acceptance/*" = ["UP017"]
+"tests/acceptance/*" = ["UP017", "E501", "SIM300"]
+"tests/conftest.py" = ["I001"]
+"tests/helpers/db.py" = ["SIM105"]
 
 [tool.mypy]
 python_version = "3.12"
