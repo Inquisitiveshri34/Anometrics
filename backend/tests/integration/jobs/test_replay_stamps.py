@@ -1,4 +1,4 @@
-"""Issue #17: a replay stamps alerts, anomalies and events with the as-of date, not the wall clock."""
+"""Issue #17: a replay stamps alerts, anomalies and events with the as-of day."""
 
 from __future__ import annotations
 
