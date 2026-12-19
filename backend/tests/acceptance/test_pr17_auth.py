@@ -147,9 +147,17 @@ def test_every_non_public_route_requires_a_user(app):
             yield dep.call
             yield from calls(dep)
 
+    def flatten(routes, prefix=""):
+        # FastAPI >= 0.16x wraps included routers (`_IncludedRouter`) instead of listing their routes.
+        for route in routes:
+            if isinstance(route, APIRoute):
+                yield prefix + route.path, route
+            elif hasattr(route, "original_router"):
+                yield from flatten(route.original_router.routes, prefix + route.include_context.prefix)
+
     checked = 0
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.path.startswith("/api/v1") and route.path not in PUBLIC_PATHS:
-            assert get_current_user in set(calls(route.dependant)), f"{route.path} is not protected"
+    for path, route in flatten(app.routes):
+        if path.startswith("/api/v1") and path not in PUBLIC_PATHS:
+            assert get_current_user in set(calls(route.dependant)), f"{path} is not protected"
             checked += 1
     assert checked >= 8
