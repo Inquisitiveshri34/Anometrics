@@ -708,6 +708,7 @@
           },
           "email_recipients": {
             "items": {
+              "format": "email",
               "type": "string"
             },
             "title": "Email Recipients",
