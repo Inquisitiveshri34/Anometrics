@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 from anometrics.core.clock import Clock
@@ -54,10 +54,13 @@ def seed_demo(
     until: date | None = None,
     clock: Clock | None = None,
     on_day: Callable[[date, str], None] | None = None,
+    after_first_day: Callable[[], None] | None = None,
 ) -> DemoSummary:
     """Run the pipeline for every `as_of` from `date_range.start + 1` to `until` (inclusive).
 
     `until` defaults to `date_range.end + 1 day`, so the last data day is scored too.
+    `after_first_day` runs once the first day has created the accounts: the E2E fixture links its
+    users then, so they are in place before the first alert is notified.
     """
     if not _data_is_current(manifest_path):
         _generate(manifest_path)
@@ -78,6 +81,8 @@ def seed_demo(
                 f"pipeline for {as_of} finished {result.status}; seeding stopped", "SEED_FAILED"
             )
         days += 1
+        if days == 1 and after_first_day is not None:
+            after_first_day()
         anomalies += result.anomalies_created
         alerts += result.alerts_created
         as_of += timedelta(days=1)
@@ -96,11 +101,85 @@ E2E_USERS: dict[str, tuple[bool, tuple[str, ...]]] = {
 }
 
 
-def seed_e2e_fixture(engine: Engine, password: str) -> None:
-    """Create the E2E users and their account links. Safe to run again."""
+def reset_dataset(engine: Engine, manifest_path: Path) -> None:
+    """Delete every row that belongs to the dataset's accounts, the accounts included.
+
+    Users are kept (they are not tied to one dataset). Children go before parents, in one
+    transaction, so a failure leaves the database as it was.
+    """
+    manifest = load_manifest(manifest_path, check_file=False)
+    codes = [str(account["code"]) for account in manifest.accounts if "code" in account]
+    with engine.begin() as conn:
+        ids = [
+            row[0]
+            for row in conn.execute(
+                text(
+                    "SELECT id FROM accounts WHERE dataset_id = :dataset "
+                    "OR (source = 'dataset' AND external_id = ANY(:codes))"
+                ),
+                {"dataset": manifest.dataset_id, "codes": codes},
+            )
+        ]
+        if not ids:
+            return
+        params = {"ids": ids}
+        campaigns = "SELECT id FROM campaigns WHERE account_id = ANY(:ids)"
+        alerts = "SELECT id FROM alerts WHERE account_id = ANY(:ids)"
+        for statement in (
+            f"DELETE FROM notifications WHERE alert_id IN ({alerts})",
+            f"DELETE FROM alert_events WHERE alert_id IN ({alerts})",
+            f"DELETE FROM anomalies WHERE campaign_id IN ({campaigns})",
+            "DELETE FROM alerts WHERE account_id = ANY(:ids)",
+            f"DELETE FROM campaign_mutes WHERE campaign_id IN ({campaigns})",
+            f"DELETE FROM daily_metrics WHERE campaign_id IN ({campaigns})",
+            "DELETE FROM campaigns WHERE account_id = ANY(:ids)",
+            "DELETE FROM settings_history WHERE account_id = ANY(:ids)",
+            "DELETE FROM detection_settings WHERE account_id = ANY(:ids)",
+            "DELETE FROM job_runs WHERE account_id = ANY(:ids) OR source = 'dataset'",
+            "DELETE FROM accounts WHERE id = ANY(:ids)",  # user_accounts cascade
+        ):
+            conn.execute(text(statement), params)
+
+
+def seed_e2e_users(engine: Engine, password: str) -> None:
+    """Create the E2E users (no links yet). Safe to run again."""
     with Session(engine) as session:
-        for email, (is_admin, external_ids) in E2E_USERS.items():
+        for email, (is_admin, _) in E2E_USERS.items():
             auth_service.upsert_user(session, email, password, is_admin=is_admin)
-            session.flush()
+        session.commit()
+
+
+def link_e2e_users(engine: Engine) -> None:
+    """Link each E2E user to its accounts; the accounts must exist."""
+    with Session(engine) as session:
+        for email, (_, external_ids) in E2E_USERS.items():
             auth_service.link_user_to_accounts(session, email, list(external_ids))
         session.commit()
+
+
+def seed_e2e_fixture(engine: Engine, password: str) -> None:
+    """Create the E2E users and their account links. Safe to run again."""
+    seed_e2e_users(engine, password)
+    link_e2e_users(engine)
+
+
+def seed_e2e(
+    manifest_path: Path,
+    engine: Engine,
+    password: str,
+    *,
+    until: date | None = None,
+    on_day: Callable[[date, str], None] | None = None,
+) -> DemoSummary:
+    """Full reset, then replay: every E2E run starts from the same state."""
+    if not _data_is_current(manifest_path):
+        _generate(manifest_path)
+    reset_dataset(engine, manifest_path)
+    seed_e2e_users(engine, password)
+    return seed_demo(
+        manifest_path,
+        engine,
+        until=until,
+        on_day=on_day,
+        after_first_day=lambda: link_e2e_users(engine),
+    )
