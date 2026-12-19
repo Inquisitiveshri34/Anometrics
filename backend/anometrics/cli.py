@@ -11,6 +11,7 @@ from alembic import command
 from alembic.config import Config
 
 from anometrics import __version__
+from anometrics.core.config import get_settings
 from anometrics.core.errors import AnometricsError
 from anometrics.sources.csv_dataset import CsvDatasetSource
 from anometrics.sources.manifest import extra_columns, validate_manifest
@@ -28,6 +29,10 @@ app.add_typer(data_app, name="data")
 
 demo_app = typer.Typer(no_args_is_help=True, help="Demo data.")
 app.add_typer(demo_app, name="demo")
+
+
+users_app = typer.Typer(no_args_is_help=True, help="Users and their account links.")
+app.add_typer(users_app, name="users")
 
 
 @app.callback()
@@ -280,6 +285,63 @@ def demo_seed(
     except AnometricsError as exc:
         typer.echo(f"{exc.code}: {exc.message}", err=True)
         raise typer.Exit(code=1) from exc
+    if fixture == "e2e":
+        from anometrics.demo import seed_e2e_fixture
+
+        seed_e2e_fixture(get_engine(), get_settings().demo_password)
+        typer.echo("e2e fixture: users meera, arjun, sana, admin")
     typer.echo(f"days replayed: {summary.days}")
     typer.echo(f"anomalies: new {summary.anomalies_created}, total {summary.anomalies_total}")
     typer.echo(f"alerts: new {summary.alerts_created}, total {summary.alerts_total}")
+
+
+@users_app.command("add")
+def users_add(
+    email: Annotated[str, typer.Argument(help="Email address (the login name).")],
+    password: Annotated[
+        str,
+        typer.Option(
+            "--password",
+            prompt=True,
+            hide_input=True,
+            confirmation_prompt=True,
+            help="Password (prompted for when omitted).",
+        ),
+    ],
+    admin: Annotated[bool, typer.Option("--admin", help="Make the user an administrator.")] = False,
+) -> None:
+    """Create a user. Exit 1 when the email is already registered."""
+    from sqlalchemy.orm import Session
+
+    from anometrics.db.session import get_engine
+    from anometrics.services import auth as auth_service
+
+    with Session(get_engine()) as session:
+        user = auth_service.add_user(session, email, password, is_admin=admin)
+    if user is None:
+        typer.echo(f"A user with email {email} already exists.", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"created user {user.email}{' (admin)' if user.is_admin else ''}")
+
+
+@users_app.command("link")
+def users_link(
+    email: Annotated[str, typer.Argument(help="Email address of an existing user.")],
+    account: Annotated[
+        list[str],
+        typer.Option("--account", help="External account ID to link (repeatable)."),
+    ],
+) -> None:
+    """Link a user to one or more accounts, so they can see them."""
+    from sqlalchemy.orm import Session
+
+    from anometrics.db.session import get_engine
+    from anometrics.services import auth as auth_service
+
+    try:
+        with Session(get_engine()) as session:
+            auth_service.link_user_to_accounts(session, email, account)
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"linked {email} to {', '.join(account)}")

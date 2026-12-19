@@ -1,0 +1,31 @@
+<main class="login" id="main-content">
+  <h1>Sign in to Anometrics</h1>
+  <form novalidate (submit)="submit($event)">
+    <div class="field">
+      <label for="login-email">Email</label>
+      <input
+        id="login-email"
+        data-testid="login-email"
+        type="email"
+        name="email"
+        autocomplete="username"
+        [value]="email()"
+        (input)="setEmail($event)"
+      />
+    </div>
+    <div class="field">
+      <label for="login-password">Password</label>
+      <input
+        id="login-password"
+        data-testid="login-password"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        [value]="password()"
+        (input)="setPassword($event)"
+      />
+    </div>
+    <p class="error" data-testid="login-error" role="alert">{{ error() }}</p>
+    <button type="submit" data-testid="login-submit" [disabled]="submitting()">Sign in</button>
+  </form>
+</main>

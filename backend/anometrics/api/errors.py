@@ -21,11 +21,15 @@ _log = get_logger("api")
 _PROBLEMS: dict[str, tuple[int, str]] = {
     "BAD_REQUEST": (400, "The request is not valid"),
     "UNAUTHENTICATED": (401, "Please sign in"),
+    "TOKEN_EXPIRED": (401, "Your session has expired"),
+    "INVALID_CREDENTIALS": (401, "Email or password is incorrect"),
     "FORBIDDEN": (403, "You are not allowed to do that"),
+    "CSRF_CHECK_FAILED": (403, "The request could not be verified"),
     "NOT_FOUND": (404, "Not found"),
     "METHOD_NOT_ALLOWED": (405, "Method not allowed"),
     "CONFLICT": (409, "That conflicts with the current state"),
     "VALIDATION_FAILED": (422, "Some fields are not valid"),
+    "TOO_MANY_ATTEMPTS": (429, "Too many failed attempts"),
     "INTERNAL_ERROR": (500, "Something went wrong"),
 }
 _STATUS_CODES = {status: code for code, (status, _) in _PROBLEMS.items()}

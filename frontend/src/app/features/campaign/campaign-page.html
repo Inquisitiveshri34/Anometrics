@@ -1,4 +1,6 @@
-@if (campaignError()) {
+@if (campaignNotFound()) {
+  <app-not-found />
+} @else if (campaignError()) {
   <p role="alert" class="error">Could not load this campaign. Try again later.</p>
 } @else {
   <header class="head" data-testid="campaign-header">

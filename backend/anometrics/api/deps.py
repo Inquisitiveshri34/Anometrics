@@ -1,4 +1,4 @@
-"""Request dependencies: database session, clock and the (temporary) account scope."""
+"""Request dependencies: database session, clock, settings, the signed-in user and their scope."""
 
 from __future__ import annotations
 
@@ -6,17 +6,24 @@ import uuid
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Header
 from sqlalchemy.orm import Session
 
 from anometrics.core.clock import Clock, SystemClock
-from anometrics.core.config import Settings
+from anometrics.core.config import Settings, get_settings
+from anometrics.core.security import decode_access_token
 from anometrics.db.session import get_session_factory
-from anometrics.services import dashboard
+from anometrics.services import auth as auth_service
+from anometrics.services.auth import (
+    CsrfCheckFailedError,
+    ForbiddenError,
+    UnauthenticatedError,
+    UserRecord,
+)
 
 
 def get_session() -> Iterator[Session]:
-    """One session per request; every endpoint in this PR only reads."""
+    """One session per request."""
     session = get_session_factory()()
     try:
         yield session
@@ -28,20 +35,48 @@ def get_clock() -> Clock:
     return SystemClock()
 
 
-def ensure_scope_is_safe(settings: Settings) -> None:
-    """The temporary scope exposes every account, so it must never run in the cloud."""
-    if settings.anometrics_env == "cloud":
-        raise RuntimeError(
-            "The temporary all-accounts scope cannot run with ANOMETRICS_ENV=cloud; "
-            "authentication arrives in PR-17."
-        )
-
-
-def get_scope(session: Annotated[Session, Depends(get_session)]) -> list[uuid.UUID]:
-    # TODO(PR-17): replace with the accounts linked to the authenticated user.
-    return dashboard.all_account_ids(session)
+def get_app_settings() -> Settings:
+    return get_settings()
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+
+
+def get_current_user(
+    session: SessionDep,
+    authorization: Annotated[str | None, Header()] = None,
+) -> UserRecord:
+    """401 `UNAUTHENTICATED` (missing, malformed or tampered token) or `TOKEN_EXPIRED`."""
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise UnauthenticatedError("Please sign in.")
+    claims = decode_access_token(token.strip())  # TokenExpired / TokenInvalid map to 401
+    return auth_service.get_active_user(session, claims.user_id)
+
+
+CurrentUserDep = Annotated[UserRecord, Depends(get_current_user)]
+
+
+def get_scope(user: CurrentUserDep, session: SessionDep) -> list[uuid.UUID]:
+    """Account IDs linked to the user, read on every request so new links apply at once."""
+    return auth_service.scope_for(session, user.id)
+
+
+def require_admin(user: CurrentUserDep) -> UserRecord:
+    if not user.is_admin:
+        raise ForbiddenError("Only administrators can do that.")
+    return user
+
+
+def require_csrf_header(
+    x_requested_with: Annotated[str | None, Header()] = None,
+) -> None:
+    """Refresh and logout only act on a request carrying this header (blocks cross-site posts)."""
+    if x_requested_with != "anometrics":
+        raise CsrfCheckFailedError("The request could not be verified.")
+
+
 ScopeDep = Annotated[list[uuid.UUID], Depends(get_scope)]
+AdminDep = Annotated[UserRecord, Depends(require_admin)]

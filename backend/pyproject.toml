@@ -17,6 +17,8 @@ dependencies = [
     "jsonschema>=4.26.0",
     "numpy>=2.5.5",
     "ruamel-yaml>=0.19.1",
+    "argon2-cffi>=25.1.0",
+    "pyjwt>=2.15.1",
 ]
 
 [project.scripts]

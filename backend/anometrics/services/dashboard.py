@@ -187,10 +187,6 @@ class SeriesView:
 # -- scope and accounts --------------------------------------------------------------------------
 
 
-def all_account_ids(session: Session) -> list[uuid.UUID]:
-    return metrics_repo.all_account_ids(session)
-
-
 def _open_alerts(counts: dict[str, int] | None) -> OpenAlertsView:
     counts = counts or {}
     return OpenAlertsView(**{severity: counts.get(severity, 0) for severity in SEVERITIES})

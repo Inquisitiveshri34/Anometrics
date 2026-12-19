@@ -81,6 +81,18 @@ describe('AccountContext', () => {
     expect(context.selectedAccountId()).toBe('id-a');
   });
 
+  it('replaces an account the user cannot see with the fallback in the URL', async () => {
+    await setup('/overview?account=nope&range=30');
+    await vi.waitFor(() => expect(router.url).toContain('account=id-a'));
+    expect(router.url).not.toContain('nope');
+    expect(router.url).toContain('range=30');
+  });
+
+  it('leaves a valid account and "all" in the URL alone', async () => {
+    await setup('/alerts?account=all');
+    expect(router.url).toContain('account=all');
+  });
+
   it('writes the selection to the URL and keeps other parameters', async () => {
     await setup('/overview?range=30');
     context.select('id-b');
