@@ -6,7 +6,7 @@ import math
 from datetime import date
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from anometrics.detect import DayRow, Method, Metric, score_value, value
@@ -41,6 +41,9 @@ def test_unscorable_inputs_return_none() -> None:
 
 
 @settings(max_examples=100, deadline=None)
+@example(
+    2.2797743486298733e58, [1.2681665766079035e-250], Metric.COST, Method.ZSCORE
+)  # ratio overflowed to inf
 @given(
     st.floats(allow_nan=True, allow_infinity=True),
     st.lists(st.floats(allow_nan=True, allow_infinity=True), max_size=20),
@@ -68,3 +71,12 @@ def test_remaining_metrics() -> None:
     assert value(row, Metric.CLICKS) == 10
     assert value(row, Metric.IMPRESSIONS) == 200
     assert value(row, Metric.CONVERSIONS) == pytest.approx(2.5)
+
+
+def test_overflowing_ratio_is_missing_not_inf() -> None:
+    result = score_value(
+        2.2797743486298733e58, [1.2681665766079035e-250], Metric.COST, Method.ZSCORE
+    )
+    assert result is not None
+    assert result.ratio is None
+    assert math.isfinite(result.z)

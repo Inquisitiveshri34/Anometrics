@@ -8,7 +8,7 @@
 | Version | 0.1 (draft) |
 | Author | Diya Shrivastava |
 | Last updated | 2026-12-17 |
-| Code | `backend/anometrics/detect/` (pure functions, no I/O): [`types.py`](../../backend/anometrics/detect/types.py), [`metrics.py`](../../backend/anometrics/detect/metrics.py), [`baseline.py`](../../backend/anometrics/detect/baseline.py), [`scoring.py`](../../backend/anometrics/detect/scoring.py) |
+| Code | `backend/anometrics/detect/` (pure functions, no I/O): [`types.py`](../../backend/anometrics/detect/types.py), [`metrics.py`](../../backend/anometrics/detect/metrics.py), [`baseline.py`](../../backend/anometrics/detect/baseline.py), [`scoring.py`](../../backend/anometrics/detect/scoring.py), [`rules.py`](../../backend/anometrics/detect/rules.py), [`severity.py`](../../backend/anometrics/detect/severity.py), [`zero_conversion.py`](../../backend/anometrics/detect/zero_conversion.py), [`engine.py`](../../backend/anometrics/detect/engine.py) |
 | Related | [functional-requirements FR-07 – FR-09, FR-18](../requirements/functional-requirements.md#e3--detection) · [alert-message-spec](alert-message-spec.md) · [dataset-manifest-spec](../data/dataset-manifest-spec.md) · [decision-log D1–D5, D13, D15](../planning/decision-log.md) |
 
 ---
@@ -77,6 +77,8 @@ Ratios are computed per day from that day's counts (never stored, DF-1). A ratio
 | Zero-conversion rule | `today_local − 1` | Tracking failures must be caught next morning |
 | Conversion (`conversions`, `cvr`, `cpa`) general rule | `today_local − 1 − conversion_lag_days` (default lag 2 → `today − 3`) | Late-attributed conversions are still arriving for recent days; scoring them early would create false drops |
 | Any metric | Every **dirty date** in the lookback range (a value was revised) | So corrections can add or retract anomalies |
+
+Targets are deduplicated and sorted by date, then by metric order. A dirty date on or after the run date is ignored. A dirty date gets the volume metrics always, and the conversion metrics only when it is at least `conversion_lag_days + 1` days old, so a revision never scores immature conversion data.
 
 ### 3.4 Output
 
@@ -218,6 +220,8 @@ For target date `today − 1`, raise a **critical** anomaly (`metric = conversio
 1. conversions on the day = 0,
 2. baseline **mean** conversions ≥ `zero_conv_min_baseline` (default 3/day), using the same window selection as §4 but on days that are at least `conversion_lag_days + 1` old (so the baseline itself is settled),
 3. clicks on the day ≥ `zero_conv_min_click_share` × baseline mean clicks (default 50%).
+
+In code, the settled window is `select_baseline` called with target `day − (lag − 1)`, which only looks at days strictly before it, i.e. days ≤ `day − lag`. The anomaly's `baseline` is always the window **mean** (for the message "usually about N a day"), while `spread`, `spread_effective` and `z_score` use the configured method. If the general conversion rule has already flagged `(conversions, day)` in the same run, the zero-conversion rule adds nothing.
 
 Condition 3 separates "traffic arriving but nothing recorded" (tracking or site failure) from "campaign stopped" (which the cost/clicks drop rules report).
 

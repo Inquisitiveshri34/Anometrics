@@ -39,7 +39,7 @@ class Score:
     spread: float
     spread_effective: float
     z: float
-    ratio: float | None  # observed / baseline; None when baseline == 0
+    ratio: float | None  # observed / baseline; None when baseline == 0 or not finite
     direction: Direction  # SPIKE if observed > baseline else DROP
 
 
@@ -63,12 +63,15 @@ def score_value(
     z = (observed - baseline) / effective
     if not math.isfinite(z):
         return None
+    ratio = None if baseline == 0 else observed / baseline
+    if ratio is not None and not math.isfinite(ratio):
+        ratio = None  # overflow (tiny baseline): treat the ratio as missing, never inf
     return Score(
         observed=observed,
         baseline=baseline,
         spread=spread,
         spread_effective=effective,
         z=z,
-        ratio=None if baseline == 0 else observed / baseline,
+        ratio=ratio,
         direction=Direction.SPIKE if observed > baseline else Direction.DROP,
     )
