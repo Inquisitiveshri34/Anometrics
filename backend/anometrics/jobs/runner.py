@@ -1,9 +1,9 @@
 """Starting jobs on behalf of the API.
 
 `JobRunner` is the seam between "an admin asked for a run" and "something runs it". Locally the
-work runs in a FastAPI background task of the API process (`LocalRunner`); the cloud runner that
-starts a Cloud Run job arrives in PR-23. Both create the run record first, so the caller can
-return its id at once and the Jobs page shows it while it is running.
+work runs in a FastAPI background task of the API process (`LocalRunner`); `CloudRunJobRunner`
+(`runner_cloud.py`) starts a Cloud Run job instead. `LocalRunner` creates the run record first, so
+the caller can return its id at once; in the cloud the job process creates it a moment later.
 """
 
 from __future__ import annotations

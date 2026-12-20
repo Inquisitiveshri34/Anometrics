@@ -15,6 +15,7 @@ from anometrics.core.config import Settings, get_settings
 from anometrics.core.security import decode_access_token
 from anometrics.db.session import get_engine, get_session_factory
 from anometrics.jobs.runner import JobRunner, LocalRunner
+from anometrics.jobs.runner_cloud import CloudRunJobRunner
 from anometrics.services import auth as auth_service
 from anometrics.services.auth import (
     CsrfCheckFailedError,
@@ -91,7 +92,10 @@ def get_engine_dep() -> Engine:
 def get_job_runner(
     background_tasks: BackgroundTasks, engine: Annotated[Engine, Depends(get_engine_dep)]
 ) -> JobRunner:
-    """Where admin-triggered jobs run. PR-23 swaps this for the Cloud Run runner in the cloud."""
+    """Where admin-triggered jobs run: a Cloud Run job in the cloud, this process otherwise."""
+    settings = get_settings()
+    if settings.anometrics_env == "cloud":
+        return CloudRunJobRunner(settings)
     return LocalRunner(background_tasks, engine)
 
 
