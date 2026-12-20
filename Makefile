@@ -1,4 +1,4 @@
-.PHONY: help bootstrap lint test-unit test-int test up down logs migrate seed-demo seed-e2e api-client e2e api-dev eval
+.PHONY: help bootstrap lint test-unit test-int test up down logs migrate seed-demo seed-e2e api-client e2e api-dev eval eval-variants
 
 .DEFAULT_GOAL := help
 
@@ -19,6 +19,7 @@ help:
 	@echo "  e2e"
 	@echo "  api-dev"
 	@echo "  eval"
+	@echo "  eval-variants"
 
 bootstrap:
 	cd backend && uv sync
@@ -75,4 +76,10 @@ eval:
 	cd backend && for m in $(EVAL_MANIFESTS); do \
 		uv run anometrics data generate ../data/manifests/$$m.yaml && \
 		uv run anometrics evaluate --manifest ../data/manifests/$$m.yaml --grid default || exit 1; \
+	done
+
+# Variants A/B/C (defaults, threshold 3.5, ratio metrics as evidence only) on every dataset.
+eval-variants:
+	cd backend && for m in $(EVAL_MANIFESTS); do \
+		uv run anometrics evaluate --manifest ../data/manifests/$$m.yaml --grid variants || exit 1; \
 	done
