@@ -177,9 +177,10 @@ def set_e2e_recipients(engine: Engine) -> None:
             )
 
 
-# The E2E fixture replays `synthetic_mini_e2e` (synthetic_mini plus 8 extra planted critical anomalies): at the
-# real default threshold the plain demo data has only 5 open critical alerts, fewer than a suite run with
-# `--repeat-each=3` consumes. The normal demo seed keeps synthetic_mini and the real defaults.
+# The E2E fixture replays `synthetic_mini_e2e`: synthetic_mini plus 8 extra planted critical
+# anomalies. At the real default threshold the plain demo data has only 5 open critical alerts,
+# fewer than a suite run with `--repeat-each=3` consumes. The normal demo seed keeps synthetic_mini
+# and the real defaults.
 
 # Open critical alerts the E2E suite needs on one seed for `--repeat-each=3`.
 # How it was worked out: one full pass of the suite on a fresh seed moved 2 critical alerts out of
