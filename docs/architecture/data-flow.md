@@ -198,7 +198,7 @@ sequenceDiagram
 
 ### 4.1 Backfill
 `anometrics backfill --account <id> --from <date> --to <date> [--dry-run]`
-1. Ingest the range (same code as step 3–4).
+1. Ingest the range (same code as step 3–4). Only live sources (Google Ads) can be read again; for dataset accounts the stored rows are re-scored as they are.
 2. Re-score every date in the range in date order, so baselines and the "flagged days" exclusion build up exactly as they would have day by day.
 3. Record and notify only if `--notify` is passed (default: no notifications for historical dates).
 4. `--dry-run` runs everything inside a transaction that is rolled back and prints a diff summary.

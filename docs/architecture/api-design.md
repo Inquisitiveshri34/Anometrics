@@ -21,7 +21,7 @@
 | Naming | Paths in kebab-case plural nouns (`/alerts`, `/job-runs`); JSON fields in `snake_case` |
 | IDs | UUID strings |
 | Dates | `metric_date` and range params as `YYYY-MM-DD` (account-local days); timestamps as ISO 8601 UTC (`2026-12-17T01:05:12Z`) |
-| Money | Returned twice: raw number in currency units (`"cost": 12400.0`) and a formatted string (`"cost_display": "₹12,400"`). Micros never leave the backend |
+| Money | Returned twice: raw number in currency units (`"cost": 12400.0`) and a formatted string (`"cost_display": "₹12,400"`). Micros never leave the backend. The raw number is rounded to the currency's minor unit (2 decimals for INR, 0 for JPY, 3 for KWD; half-up, like the display string), so sums and differences never show float noise such as `-18631.460000000006` |
 | Ratios | Decimals (`"ctr": 0.0412`), plus `_display` strings (`"4.12%"`); `null` when undefined (division by zero) |
 | Nulls | Fields are always present; unknown values are `null`, never omitted |
 | Methods | `GET` read, `POST` create/action, `PATCH` partial update, `PUT` full replace (settings), `DELETE` remove (mutes) |
@@ -385,8 +385,8 @@ Each notification carries the alert `severity` at the time it was made: when sev
 ### 6.8 Job runs and status
 
 - `GET /job-runs?job_type=pipeline&status=failed&page=1` → runs with counts and errors (error messages are safe for display).
-- `GET /job-runs/{run_id}` → parent run + per-account child runs.
-- `GET /status` →
+- `GET /job-runs/{run_id}` → the run plus `children`: every run below it (per-account ingest and detect runs, notify), oldest first, each with `parent_run_id`. Runs are listed when they touched an account in the caller's scope, or no account at all; children of other accounts are left out. Unexpected failures show a generic `error_message` (the details are in the server log); `details` holds backfill facts such as `dry_run`.
+- `GET /status` → stale when the latest top-level `pipeline`/`ingest` run `failed` or was `partial` (`reason: last_run_failed`, time in `DISPLAY_TIME_ZONE`), or when none succeeded in the last 26 hours (`no_recent_success`):
 ```json
 {
   "data_stale": true,
@@ -403,7 +403,13 @@ Each notification carries the alert `severity` at the time it was made: when sev
 ```json
 { "account_id": "7c0…", "from": "2026-11-01", "to": "2026-11-30", "dry_run": true, "notify": false }
 ```
-→ `202 Accepted` `{ "run_id": "r13…" }`. In the cloud, the endpoint starts the Cloud Run job with overrides; locally it runs in a background task. `409 JOB_ALREADY_RUNNING` if a lock is held.
+→ `202 Accepted` `{ "run_id": "r13…" }`. In the cloud, the endpoint starts the Cloud Run job with overrides; locally it runs in a background task (`JobRunner`; the cloud runner arrives with PR-23). `409 JOB_ALREADY_RUNNING` if a lock is held. `from`–`to` is at most 400 days (422 otherwise); an account outside the caller's scope is 404. A dry run keeps one run record whose `details` hold the summary, and saves and sends nothing else.
+
+**`POST /admin/jobs/pipeline`**
+```json
+{ "source": "dataset", "manifest": "data/manifests/synthetic_mini.yaml" }
+```
+`source` is `dataset`, `google_ads` or `all`; `manifest` (a server-side `.yaml` path that must exist) is required for `dataset`. → `202 Accepted` `{ "run_id": "…" }` (for `all`, the id of the first pipeline run). `403 FORBIDDEN` for a non-admin, `409 JOB_ALREADY_RUNNING` when an account of that source is being ingested or scored.
 
 ### 6.10 Health
 

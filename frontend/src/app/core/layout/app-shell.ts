@@ -8,6 +8,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { StaleBanner } from '../../shared/components/stale-banner/stale-banner';
 import { ToastHost } from '../../shared/components/toast-host/toast-host';
 import { AccountContext } from '../account-context';
 import { AuthSession } from '../auth/auth-session';
@@ -23,6 +24,7 @@ import { NotificationsPanel } from './notifications-panel';
     RouterOutlet,
     AccountSwitcher,
     NotificationsPanel,
+    StaleBanner,
     ToastHost,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -107,6 +107,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/jobs/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Backfill */
+        post: operations["start_backfill_api_v1_admin_jobs_backfill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/jobs/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Pipeline */
+        post: operations["start_pipeline_api_v1_admin_jobs_pipeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts": {
         parameters: {
             query?: never;
@@ -295,6 +329,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/job-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Job Runs */
+        get: operations["list_job_runs_api_v1_job_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/job-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job Run */
+        get: operations["get_job_run_api_v1_job_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -357,6 +425,23 @@ export interface paths {
         put?: never;
         /** Mark Read */
         post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Status */
+        get: operations["get_status_api_v1_status_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -536,6 +621,34 @@ export interface components {
             /** Z Score */
             z_score: number;
         };
+        /** BackfillRequest */
+        BackfillRequest: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /**
+             * Notify
+             * @default false
+             */
+            notify: boolean;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+        };
         /** BulkFailureOut */
         BulkFailureOut: {
             /** Code */
@@ -664,6 +777,125 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * JobRunDetail
+         * @description A run and every run below it (per-account ingest and detect runs, notify), oldest first.
+         */
+        JobRunDetail: {
+            /** Account Id */
+            account_id: string | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Alerts Created */
+            alerts_created: number;
+            /** Anomalies Created */
+            anomalies_created: number;
+            /** Anomalies Retracted */
+            anomalies_retracted: number;
+            /** Children */
+            children: components["schemas"]["JobRunItem"][];
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Type */
+            job_type: string;
+            /** Notifications Failed */
+            notifications_failed: number;
+            /** Notifications Sent */
+            notifications_sent: number;
+            /** Parent Run Id */
+            parent_run_id: string | null;
+            /** Range End */
+            range_end: string | null;
+            /** Range Start */
+            range_start: string | null;
+            /** Rows Filled */
+            rows_filled: number;
+            /** Rows Read */
+            rows_read: number;
+            /** Rows Upserted */
+            rows_upserted: number;
+            /** Source */
+            source: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Trigger */
+            trigger: string;
+        };
+        /** JobRunItem */
+        JobRunItem: {
+            /** Account Id */
+            account_id: string | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Alerts Created */
+            alerts_created: number;
+            /** Anomalies Created */
+            anomalies_created: number;
+            /** Anomalies Retracted */
+            anomalies_retracted: number;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Type */
+            job_type: string;
+            /** Notifications Failed */
+            notifications_failed: number;
+            /** Notifications Sent */
+            notifications_sent: number;
+            /** Parent Run Id */
+            parent_run_id: string | null;
+            /** Range End */
+            range_end: string | null;
+            /** Range Start */
+            range_start: string | null;
+            /** Rows Filled */
+            rows_filled: number;
+            /** Rows Read */
+            rows_read: number;
+            /** Rows Upserted */
+            rows_upserted: number;
+            /** Source */
+            source: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
+            /** Trigger */
+            trigger: string;
+        };
         /** KpiOut */
         KpiOut: {
             /** Change Abs */
@@ -704,6 +936,18 @@ export interface components {
             kpis: components["schemas"]["KpiOut"][];
             period: components["schemas"]["DateRange"];
             previous_period: components["schemas"]["DateRange"];
+        };
+        /** LatestRunOut */
+        LatestRunOut: {
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -878,6 +1122,17 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[JobRunItem] */
+        Page_JobRunItem_: {
+            /** Items */
+            items: components["schemas"]["JobRunItem"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** Page[NotificationItem] */
         Page_NotificationItem_: {
             /** Items */
@@ -900,6 +1155,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PipelineRequest */
+        PipelineRequest: {
+            /**
+             * Manifest
+             * @description Dataset manifest path (server side)
+             */
+            manifest?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "dataset" | "google_ads" | "all";
+        };
         /** RefOut */
         RefOut: {
             /**
@@ -909,6 +1177,14 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** RunAccepted */
+        RunAccepted: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
         };
         /** SeriesOut */
         SeriesOut: {
@@ -1037,6 +1313,18 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "acknowledged" | "dismissed" | "false_positive";
+        };
+        /** StatusOut */
+        StatusOut: {
+            /** Data Stale */
+            data_stale: boolean;
+            /** Last Success At */
+            last_success_at: string | null;
+            latest_run: components["schemas"]["LatestRunOut"] | null;
+            /** Message */
+            message: string | null;
+            /** Reason */
+            reason: ("last_run_failed" | "no_recent_success") | null;
         };
         /** UnreadCount */
         UnreadCount: {
@@ -1323,6 +1611,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_SettingsHistoryItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_backfill_api_v1_admin_jobs_backfill_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackfillRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_pipeline_api_v1_admin_jobs_pipeline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunAccepted"];
                 };
             };
             /** @description Validation Error */
@@ -1751,6 +2109,75 @@ export interface operations {
             };
         };
     };
+    list_job_runs_api_v1_job_runs_get: {
+        parameters: {
+            query?: {
+                job_type?: string | null;
+                status?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_JobRunItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_run_api_v1_job_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_me_api_v1_me_get: {
         parameters: {
             query?: never;
@@ -1868,6 +2295,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_status_api_v1_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -1,0 +1,63 @@
+.intro {
+  color: var(--color-muted);
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 52rem;
+}
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.skeleton {
+  height: 1.25rem;
+  border-radius: 4px;
+  background: var(--color-skeleton);
+}
+.error {
+  color: var(--color-critical);
+}
+.child td {
+  background: var(--color-skeleton);
+}
+button {
+  min-width: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.status {
+  font-weight: 600;
+}
+.status[data-status='succeeded'] {
+  color: var(--color-good);
+}
+.status[data-status='failed'] {
+  color: var(--color-critical);
+}
+.status[data-status='partial'],
+.status[data-status='skipped_locked'] {
+  color: var(--color-warning);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

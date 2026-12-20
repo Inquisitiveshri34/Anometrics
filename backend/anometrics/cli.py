@@ -132,14 +132,30 @@ def _build_source(
 ) -> tuple[SourceAdapter, str | None]:
     """The adapter for `--source` and the dataset id to record on its accounts (datasets only)."""
     from anometrics.db.session import get_engine
+    from anometrics.services.sources import build_source
 
-    if source == "google_ads":
-        from anometrics.services.google_ads import build_source
+    return build_source(source, manifest, as_of, get_engine())
 
-        return build_source(get_engine()), None
-    assert manifest is not None
-    dataset = CsvDatasetSource(manifest, as_of=as_of)
-    return dataset, dataset.manifest.dataset_id
+
+def _build_source_or_record(
+    job_type: str, source: str, manifest: Path | None, as_of: date | None, *, trigger: str
+) -> tuple[SourceAdapter, str | None]:
+    """Build the source; when that fails, leave a failed run behind so the banner shows it."""
+    from anometrics.db.session import get_engine
+    from anometrics.jobs.pipeline import record_failed_run
+
+    try:
+        return _build_source(source, manifest, as_of)
+    except AnometricsError as exc:
+        record_failed_run(
+            get_engine(),
+            job_type=job_type,
+            source=source,
+            trigger=trigger,
+            error_code=exc.code,
+            error_message=exc.message,
+        )
+        raise
 
 
 @app.command()
@@ -177,7 +193,9 @@ def ingest(
     end = _parse_date("--to", date_to)
 
     try:
-        adapter, dataset_id = _build_source(source, manifest, as_of_date)
+        adapter, dataset_id = _build_source_or_record(
+            "ingest", source, manifest, as_of_date, trigger="manual"
+        )
         job = IngestJob(adapter, get_engine(), trigger="manual", dataset_id=dataset_id)
         result = job.run(
             as_of=as_of_date, date_from=start, date_to=end, account_external_id=account
@@ -228,7 +246,54 @@ def detect_command(
             f"{row.account:<16}{row.anomalies_created:>10}{row.anomalies_retracted:>10}"
             f"{row.alerts_created:>8}  {row.status}{note}"
         )
+    for row in result.summaries:
+        if row.status == "skipped_locked":
+            typer.echo("Another detect run is in progress for this account")
     typer.echo(f"detect: {result.status}")
+    if result.status != "succeeded":
+        raise typer.Exit(code=1)
+
+
+@app.command("backfill")
+def backfill_command(
+    account: Annotated[str, typer.Option("--account", help="External account ID.")],
+    date_from: Annotated[str, typer.Option("--from", help="First date (YYYY-MM-DD).")],
+    date_to: Annotated[str, typer.Option("--to", help="Last date (YYYY-MM-DD).")],
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Run in a transaction that is rolled back.")
+    ] = False,
+    notify: Annotated[
+        bool, typer.Option("--notify", help="Send notifications for the alerts it creates.")
+    ] = False,
+) -> None:
+    """Re-ingest a date range and re-score every day in order, without duplicates."""
+    from anometrics.jobs.backfill import backfill
+
+    start = _parse_date("--from", date_from)
+    end = _parse_date("--to", date_to)
+    assert start is not None and end is not None
+    try:
+        result = backfill(account, start, end, dry_run=dry_run, notify=notify)
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if result.dry_run:
+        typer.echo("DRY RUN — no changes saved")
+    typer.echo(f"account {result.account}: {result.start} to {result.end} ({result.days} days)")
+    would = "would " if result.dry_run else ""
+    if result.ingest_skipped:
+        typer.echo("ingest: skipped (dataset account, stored rows are re-scored as they are)")
+    typer.echo(f"rows that {would}change: {result.rows_changed}")
+    typer.echo(f"anomalies that {would}be created: {result.anomalies_created}")
+    typer.echo(f"anomalies that {would}be retracted: {result.anomalies_retracted}")
+    typer.echo(f"alerts that {would}be created: {result.alerts_created}")
+    if result.dry_run and notify:
+        typer.echo("notifications: none are sent in a dry run")
+    elif notify:
+        typer.echo(f"notifications sent: {result.notifications_sent}")
+    if result.run_id is not None:
+        typer.echo(f"run {result.run_id}: {result.status}")
     if result.status != "succeeded":
         raise typer.Exit(code=1)
 
@@ -271,7 +336,9 @@ def pipeline_command(
             get_logger(__name__).info("pipeline: skipping google_ads, no active accounts")
             continue
         try:
-            adapter, dataset_id = _build_source(kind, manifest, as_of_date)
+            adapter, dataset_id = _build_source_or_record(
+                "pipeline", kind, manifest, as_of_date, trigger="manual"
+            )
             result = PipelineJob(
                 adapter, get_engine(), trigger="manual", dataset_id=dataset_id
             ).run(as_of=as_of_date)

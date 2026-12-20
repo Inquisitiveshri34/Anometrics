@@ -13,6 +13,7 @@ from anometrics.alerts.workflow import can_transition
 from anometrics.core.clock import Clock
 from anometrics.core.errors import AnometricsError
 from anometrics.core.formatting import format_count, format_money, format_percent
+from anometrics.core.money import round_money
 from anometrics.repositories import alerts as alerts_repo
 from anometrics.repositories import metrics as metrics_repo
 from anometrics.repositories import mutes as mutes_repo
@@ -147,17 +148,21 @@ def _item(row: alerts_repo.AlertRow) -> AlertItemView:
 
 
 def _anomaly(row: AnomalyRow, currency: str) -> AnomalyView:
+    def edge(number: float) -> float:
+        """Money is rounded to the currency's minor unit at the API boundary (#14)."""
+        return round_money(number, currency) if row.metric in _CURRENCY_METRICS else number
+
     return AnomalyView(
         metric=row.metric,
         direction=row.direction,
         rule=row.rule,
         method=row.method,
-        observed=row.observed,
+        observed=edge(row.observed),
         observed_display=_display(row.metric, row.observed, currency),
-        baseline=row.baseline,
+        baseline=edge(row.baseline),
         baseline_display=_display(row.metric, row.baseline, currency),
-        spread=row.spread,
-        spread_effective=row.spread_effective,
+        spread=edge(row.spread),
+        spread_effective=edge(row.spread_effective),
         z_score=row.z_score,
         ratio=row.ratio,
         threshold=row.threshold,

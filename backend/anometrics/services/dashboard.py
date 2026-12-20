@@ -23,6 +23,7 @@ from anometrics.core.formatting import (
     format_money,
     format_percent,
 )
+from anometrics.core.money import round_money
 from anometrics.core.timeutil import local_today
 from anometrics.detect import (
     CampaignActivity,
@@ -47,6 +48,7 @@ DEFAULT_SERIES_DAYS = 90
 SEVERITIES = ("critical", "warning", "info")
 
 _CURRENCY_METRICS = {Metric.COST, Metric.CPC, Metric.CPA}
+_MONEY_KPIS = frozenset({"cost", "cpa"})
 _RATIO_METRICS = {Metric.CTR, Metric.CVR}
 
 
@@ -297,22 +299,27 @@ def _display(key: str, number: float | None, currency: str) -> str:
 
 
 def _kpi(spec: _KpiSpec, current: float | None, previous: float | None, currency: str) -> KpiView:
-    change_abs = None if current is None or previous is None else current - previous
-    change_pct = (
-        None if change_abs is None or previous is None or previous == 0 else change_abs / previous
-    )
-    if change_abs is None or change_abs == 0:
+    change = None if current is None or previous is None else current - previous
+    change_pct = None if change is None or previous is None or previous == 0 else change / previous
+    # Money leaves the API in the currency's minor unit, never with float noise (#14). The change
+    # is rounded before the direction is read, so equal amounts are "flat", not "up by 1e-12".
+    out_current, out_previous, out_change = current, previous, change
+    if spec.key in _MONEY_KPIS:
+        out_current = None if current is None else round_money(current, currency)
+        out_previous = None if previous is None else round_money(previous, currency)
+        out_change = None if change is None else round_money(change, currency)
+    if out_change is None or out_change == 0:
         direction = "flat"
     else:
-        direction = "up" if change_abs > 0 else "down"
-    is_good = change_abs is None or change_abs == 0 or (change_abs > 0) == spec.higher_is_better
+        direction = "up" if out_change > 0 else "down"
+    is_good = out_change is None or out_change == 0 or (out_change > 0) == spec.higher_is_better
     return KpiView(
         key=spec.key,
         label=spec.label,
-        value=current,
+        value=out_current,
         value_display=_display(spec.key, current, currency),
-        previous=previous,
-        change_abs=change_abs,
+        previous=out_previous,
+        change_abs=out_change,
         change_pct=change_pct,
         change_display=DASH if change_pct is None else format_change_pct(change_pct),
         direction=direction,
@@ -384,11 +391,11 @@ def list_campaigns(
                 id=row.id,
                 name=row.name,
                 status=row.status,
-                cost=cost,
+                cost=round_money(cost, account.currency_code),
                 cost_display=format_money(cost, account.currency_code),
                 clicks=row.clicks,
                 conversions=row.conversions,
-                cpa=cpa,
+                cpa=None if cpa is None else round_money(cpa, account.currency_code),
                 cpa_display=DASH if cpa is None else format_money(cpa, account.currency_code),
                 open_alerts=_open_alerts(counts.get(row.id)),
                 muted_until=row_mute.ends_at if (row_mute := muted.get(row.id)) else None,
@@ -469,6 +476,14 @@ def get_series(
         detail.status_changed_on if detail.status != "ENABLED" else None,
     )
 
+    money = _unit(metric) == "currency"
+
+    def edge(number: float | None) -> float | None:
+        """Money is rounded to the account currency's minor unit at the API boundary (#14)."""
+        if number is None or not money:
+            return number
+        return round_money(number, detail.currency_code)
+
     points: list[SeriesPointView] = []
     for row in rows:
         if not start <= row.day <= end:
@@ -477,11 +492,11 @@ def get_series(
         points.append(
             SeriesPointView(
                 date=row.day,
-                value=value(row, metric),
+                value=edge(value(row, metric)),
                 is_filled=row.is_filled,
-                baseline=baseline,
-                band_low=low,
-                band_high=high,
+                baseline=edge(baseline),
+                band_low=edge(low),
+                band_high=edge(high),
                 anomaly=markers.get(row.day),
             )
         )

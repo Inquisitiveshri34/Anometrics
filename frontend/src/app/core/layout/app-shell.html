@@ -23,6 +23,14 @@
       >Alerts</a
     >
     <a
+      routerLink="/jobs"
+      queryParamsHandling="preserve"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      data-testid="nav-jobs"
+      >Jobs</a
+    >
+    <a
       routerLink="/settings"
       queryParamsHandling="preserve"
       routerLinkActive="active"
@@ -52,6 +60,7 @@
   </div>
 </header>
 <app-toast-host />
+<app-stale-banner />
 <main id="main-content" data-testid="main-content" tabindex="-1" #main>
   <router-outlet />
 </main>

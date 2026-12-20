@@ -76,10 +76,12 @@ class IngestJob:
         clock: Clock | None = None,
         trigger: str = "manual",
         dataset_id: str | None = None,
+        sessions: sessionmaker[Session] | None = None,
     ) -> None:
         self._source = source
         self._engine = engine
-        self._sessions = sessionmaker(bind=engine, expire_on_commit=False)
+        # `sessions` lets a caller (dry-run backfill) route every write into one transaction.
+        self._sessions = sessions or sessionmaker(bind=engine, expire_on_commit=False)
         self._clock: Clock = clock or SystemClock()
         self._trigger = trigger
         self._dataset_id = dataset_id

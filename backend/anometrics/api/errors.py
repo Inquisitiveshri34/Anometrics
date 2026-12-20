@@ -28,6 +28,7 @@ _PROBLEMS: dict[str, tuple[int, str]] = {
     "NOT_FOUND": (404, "Not found"),
     "METHOD_NOT_ALLOWED": (405, "Method not allowed"),
     "CONFLICT": (409, "That conflicts with the current state"),
+    "JOB_ALREADY_RUNNING": (409, "That job is already running"),
     "INVALID_STATUS_TRANSITION": (409, "That status change is not allowed"),
     "VALIDATION_FAILED": (422, "Some fields are not valid"),
     "TOO_MANY_ATTEMPTS": (429, "Too many failed attempts"),

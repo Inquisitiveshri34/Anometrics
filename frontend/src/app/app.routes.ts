@@ -28,6 +28,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/alerts/alerts.routes').then((m) => m.ALERTS_ROUTES),
       },
       {
+        path: 'jobs',
+        loadChildren: () => import('./features/jobs/jobs.routes').then((m) => m.JOBS_ROUTES),
+      },
+      {
         path: 'settings',
         loadChildren: () =>
           import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
