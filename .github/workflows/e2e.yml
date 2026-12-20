@@ -26,7 +26,7 @@ jobs:
       # root-owned and `npm ci` then fails with EACCES.
       - run: npm ci
         working-directory: frontend
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
         working-directory: frontend
       - run: docker compose up -d --build
       - name: Wait for the stack to be healthy
@@ -40,6 +40,16 @@ jobs:
           exit 1
       - run: make migrate
       - run: make e2e
+      - name: Lighthouse CI (production build served by the web image)
+        run: |
+          docker build --target runtime -t anometrics-web:lhci -f Dockerfile ..
+          network="$(basename "$GITHUB_WORKSPACE" | tr '[:upper:]' '[:lower:]')_default"
+          docker run -d --name lhci-web --network "$network" -p 8081:8080 \
+            -e API_UPSTREAM=http://api:8000 anometrics-web:lhci
+          sleep 5
+          chrome="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          CHROME_PATH="$chrome" npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.json
+        working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: always()
         with:

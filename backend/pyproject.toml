@@ -40,6 +40,10 @@ dev = [
     "openapi-spec-validator",
     "types-pyyaml>=6.0.12.20261217",
     "types-jsonschema>=4.26.0.20261006",
+    "pip-audit>=2.10.1",
+]
+perf = [
+    "locust>=2.48.0",
 ]
 
 [build-system]
