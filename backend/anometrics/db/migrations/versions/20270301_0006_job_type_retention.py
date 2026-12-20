@@ -6,6 +6,7 @@ Revises: 20270115_0005_alerts
 
 from __future__ import annotations
 
+import sqlalchemy as sa
 from alembic import op
 
 revision = "20270301_0006_job_type_retention"
@@ -29,5 +30,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DELETE FROM job_runs WHERE job_type = 'retention'")
+    """Remove the retention run records first, then restore the narrower CHECK.
+
+    The old constraint cannot hold a 'retention' row, so those rows (history of past retention
+    runs, nothing else refers to them) are deleted before it is re-added. Both steps run in the
+    migration's transaction: if anything fails, nothing is changed.
+    """
+    removed = (
+        op.get_bind().execute(sa.text("DELETE FROM job_runs WHERE job_type = 'retention'")).rowcount
+    )
+    print(f"downgrade: deleted {removed} 'retention' row(s) from job_runs")  # noqa: T201
     _set(_OLD)

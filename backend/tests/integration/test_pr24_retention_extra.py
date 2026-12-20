@@ -70,3 +70,36 @@ def test_dry_run_deletes_nothing_and_prints_the_counts(cli, sql):
     assert sql("SELECT count(*) AS n FROM anomalies")[0]["n"] == 2
     assert sql("SELECT count(*) AS n FROM login_attempts")[0]["n"] == 1
     assert sql("SELECT count(*) AS n FROM job_runs WHERE job_type='retention'")[0]["n"] == 0
+
+
+@pytest.mark.integration
+def test_downgrade_removes_retention_runs_first_and_upgrade_restores(
+    db, migrated_db_url, sql, capsys
+):
+    """The 0006 downgrade deletes 'retention' rows (and says so), then the old CHECK holds."""
+    from alembic import command
+    from sqlalchemy.exc import IntegrityError
+
+    from tests.helpers.db import alembic_config
+
+    config = alembic_config(migrated_db_url)
+    sql(
+        "INSERT INTO job_runs (job_type, trigger, status, started_at) VALUES "
+        "('retention','manual','succeeded', now()), ('ingest','manual','succeeded', now())"
+    )
+    try:
+        command.downgrade(config, "-1")
+        assert "deleted 1 'retention' row(s)" in capsys.readouterr().out
+        assert [r["job_type"] for r in sql("SELECT job_type FROM job_runs")] == ["ingest"]
+        with pytest.raises(IntegrityError):
+            sql(
+                "INSERT INTO job_runs (job_type, trigger, status, started_at) "
+                "VALUES ('retention','manual','succeeded', now())"
+            )
+    finally:
+        command.upgrade(config, "head")
+    sql(
+        "INSERT INTO job_runs (job_type, trigger, status, started_at) "
+        "VALUES ('retention','manual','succeeded', now())"
+    )
+    assert sql("SELECT count(*) AS n FROM job_runs WHERE job_type='retention'")[0]["n"] == 1
