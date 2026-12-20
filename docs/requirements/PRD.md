@@ -121,16 +121,16 @@ Exact rules: [detection-method](../detection/detection-method.md). Exact wording
 
 ## 8. Success metrics
 
-All targets are **provisional** and will be confirmed after the first evaluation run. Evaluation (PR-25, commit `f345e06`): see the [evaluation report](../evaluation/evaluation-report.md).
+All targets are **provisional** and will be confirmed after the first evaluation run. Evaluation (PR-25, commit `ec87980`, new defaults): see the [evaluation report](../evaluation/evaluation-report.md).
 
 ### 8.1 Detection quality (measured on labelled datasets)
 
 | Metric | Definition | Target |
 | --- | --- | --- |
-| **Recall — major anomalies** | Planted spikes ≥ 3× and zero-conversion events that are flagged | 100% — **not met** (100% on `synthetic_v1`, seasonal and shift, 67% on small; [report §7](../evaluation/evaluation-report.md#7-targets-prd-81)) |
-| **Recall — all planted anomalies** | Includes smaller (2×) and gradual ones | Measure and report; aim ≥ 80% — met on 3 of 4 sets (100%, 100%, 75%, 100%) |
-| **Precision** | Flags that match a planted anomaly ÷ all flags | Measure and report; aim ≥ 70% on `synthetic_v1` — **not met** (13.1%) |
-| **False alarms** | Unmatched alerts per campaign per 30 days | ≤ 1 at default settings — **not met** (1.79 to 3.75) |
+| **Recall — major anomalies** | Planted spikes ≥ 3× and zero-conversion events that are flagged | 100% — **not met** (86% / 100% / 67% / 100% on the four sets; [report §6](../evaluation/evaluation-report.md#6-targets-prd-81)) |
+| **Recall — all planted anomalies** | Includes smaller (2×) and gradual ones | Measure and report; aim ≥ 80% — met on 3 of 4 sets (87%, 100%, 75%, 100%) |
+| **Precision** | Flags that match a planted anomaly ÷ all flags | Measure and report; aim ≥ 70% on `synthetic_v1` — **not met** (36.4%; see [report §7](../evaluation/evaluation-report.md#7-why-precision-is-still-below-70-and-the-trade-off-we-accepted)) |
+| **False alarms** | Unmatched alerts per campaign per 30 days | ≤ 1 at default settings — met on 3 of 4 sets (0.77, 0.30, 0.71; 1.07 on `synthetic_shift_v1`) |
 | **Detection delay** | Days from anomaly date to first alert | Median 0–1 (0 = alerted the morning after) for volume metrics and zero-conversion — **met** (1) |
 
 ### 8.2 Explainability
