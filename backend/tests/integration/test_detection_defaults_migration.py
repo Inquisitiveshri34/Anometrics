@@ -42,7 +42,8 @@ def test_round_trip_moves_only_untouched_accounts(db, migrated_db_url):
             # the user set 3.0 explicitly through the settings page: history says so
             conn.execute(
                 text(
-                    "INSERT INTO settings_history (account_id, field, old_value, new_value, changed_at) "
+                    "INSERT INTO settings_history "
+                    "(account_id, field, old_value, new_value, changed_at) "
                     "VALUES (:a, 'threshold', '3.5'::jsonb, '3.0'::jsonb, now())"
                 ),
                 {"a": chosen},
