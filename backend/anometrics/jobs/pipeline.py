@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
@@ -15,10 +17,16 @@ from anometrics.core.logging import bind_run, get_logger
 from anometrics.jobs.detect import DetectJob, DetectResult
 from anometrics.jobs.ingest import IngestJob, IngestResult
 from anometrics.jobs.notify import NotifyJob, NotifyResult
+from anometrics.jobs.retention import run_retention
 from anometrics.repositories import jobs as jobs_repo
 from anometrics.sources.base import SourceAdapter
 
 _log = get_logger(__name__)
+SUNDAY = 6
+
+
+def _elapsed_ms(began: float) -> int:
+    return round((time.monotonic() - began) * 1000)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +78,7 @@ class PipelineJob:
     def run(self, *, as_of: date | None = None, run_id: uuid.UUID | None = None) -> PipelineResult:
         pipeline_id = run_id if run_id is not None else self.start()
         bind_run(pipeline_id)
+        began = time.monotonic()
         _log.info("pipeline started", source=self._source.name)
 
         try:
@@ -98,9 +107,33 @@ class PipelineJob:
             message = exc.message if isinstance(exc, AnometricsError) else str(exc)
             _log.error("pipeline failed", error_code=code, error=message)
             self._finish(pipeline_id, "failed", error_code=code, error_message=message[:2000])
+            _log.error(
+                "pipeline_finished",
+                status="failed",
+                duration_ms=_elapsed_ms(began),
+                error_code=code,
+            )
             raise
 
+        retention_failed = False
+        run_date = as_of if as_of is not None else self._clock.now().date()
+        if run_date.weekday() == SUNDAY:
+            # Weekly maintenance rides along with the Sunday run, as a child of this run.
+            try:
+                run_retention(
+                    run_date,
+                    self._engine,
+                    clock=self._clock,
+                    trigger=self._trigger,
+                    parent_run_id=pipeline_id,
+                )
+            except Exception as exc:  # retention must never hide the day's alerts
+                retention_failed = True
+                _log.error("retention step failed", error=str(exc))
+
         status = _status(ingest.status, detect.status, notify.status)
+        if retention_failed and status == "succeeded":
+            status = "partial"
         self._finish(
             pipeline_id,
             status,
@@ -113,7 +146,17 @@ class PipelineJob:
             rows_upserted=sum(s.rows_upserted for s in ingest.summaries),
             rows_filled=sum(s.rows_filled for s in ingest.summaries),
         )
-        _log.info("pipeline finished", status=status)
+        _log.log(
+            logging.INFO if status == "succeeded" else logging.WARNING,
+            "pipeline_finished",
+            status=status,
+            duration_ms=_elapsed_ms(began),
+            anomalies_created=detect.anomalies_created,
+            alerts_created=detect.alerts_created,
+            notifications_sent=notify.notifications_sent,
+            notifications_failed=notify.notifications_failed,
+            rows_upserted=sum(s.rows_upserted for s in ingest.summaries),
+        )
         return PipelineResult(pipeline_id, status, ingest, detect, notify, detect.alert_ids)
 
     def _finish(
@@ -189,4 +232,13 @@ def record_failed_run(
             error_message=error_message[:2000],
         )
     _log.error("run failed before it started", error_code=error_code, run_id=str(run_id))
+    if job_type == "pipeline":
+        # The event the monitoring alert watches, so a pipeline that never began is caught too.
+        _log.error(
+            "pipeline_finished",
+            status="failed",
+            run_id=str(run_id),
+            duration_ms=0,
+            error_code=error_code,
+        )
     return run_id

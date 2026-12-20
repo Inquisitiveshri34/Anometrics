@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -41,9 +41,18 @@ accounts_app = typer.Typer(no_args_is_help=True, help="Accounts to monitor.")
 app.add_typer(accounts_app, name="accounts")
 
 
+retention_app = typer.Typer(no_args_is_help=True, help="Data retention.")
+app.add_typer(retention_app, name="retention")
+
+
 @app.callback()
 def main() -> None:
     """Anometrics command-line tools."""
+    # JSON log lines go to standard output, one per line, for every command.
+    from anometrics.core.logging import clear_context, configure_logging
+
+    configure_logging(get_settings())
+    clear_context()
 
 
 @app.command()
@@ -76,14 +85,18 @@ def db_downgrade(revision: str = typer.Argument(..., help="Target revision, e.g.
 @data_app.command("validate")
 def data_validate(
     manifest: Annotated[Path, typer.Argument(help="Path to the dataset manifest (YAML).")],
+    today: Annotated[
+        str | None, typer.Option("--today", help="Day a rolling manifest is resolved for.")
+    ] = None,
 ) -> None:
     """Validate MANIFEST and its data file; exit 1 and list every issue if invalid."""
-    issues = validate_manifest(manifest)
+    today_date = _parse_date("--today", today)
+    issues = validate_manifest(manifest, today=today_date)
     if issues:
         for issue in issues:
             typer.echo(f"{issue.code} {issue.path}: {issue.message}")
         raise typer.Exit(code=1)
-    source = CsvDatasetSource(manifest)
+    source = CsvDatasetSource(manifest, as_of=today_date)
     accounts = source.list_accounts()
     campaigns = sum(len(source.list_campaigns(account)) for account in accounts)
     rows = sum(
@@ -101,13 +114,18 @@ def data_validate(
 @data_app.command("generate")
 def data_generate(
     manifest: Annotated[Path, typer.Argument(help="Path to a synthetic dataset manifest (YAML).")],
+    today: Annotated[
+        str | None,
+        typer.Option("--today", help="Day a rolling manifest ends before (default: today)."),
+    ] = None,
 ) -> None:
     """Generate the CSV and labels of a synthetic MANIFEST and write its checksum back."""
     from anometrics.datagen.generator import generate, read_manifest
     from anometrics.datagen.writer import write_dataset
 
+    today_date = _parse_date("--today", today)
     try:
-        dataset = generate(read_manifest(manifest))
+        dataset = generate(read_manifest(manifest), today=today_date)
         result = write_dataset(dataset, manifest)
     except AnometricsError as exc:
         typer.echo(f"{exc.code}: {exc.message}", err=True)
@@ -354,6 +372,27 @@ def pipeline_command(
         ok = ok and result.status == "succeeded"
     if not ok:
         raise typer.Exit(code=1)
+
+
+@retention_app.command("run")
+def retention_run(
+    as_of: Annotated[
+        str | None, typer.Option("--as-of", help="Reference day (YYYY-MM-DD; default: today).")
+    ] = None,
+) -> None:
+    """Delete data older than its retention window, relative to --as-of."""
+    from anometrics.db.session import get_engine
+    from anometrics.jobs.retention import run_retention
+
+    as_of_date = _parse_date("--as-of", as_of) or datetime.now(UTC).date()
+    try:
+        result = run_retention(as_of_date, get_engine())
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+    for table, count in result.deleted.items():
+        typer.echo(f"{table:<16}{count:>8} deleted")
+    typer.echo(f"run {result.run_id}: {result.status}")
 
 
 @demo_app.command("seed")

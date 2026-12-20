@@ -19,8 +19,27 @@ spec:
           timeoutSeconds: 1800
           containers:
             - image: ${IMAGE}
-              command: ["anometrics"]
-              args: ["pipeline", "--source", "all"]
+              # The entry script generates today's rolling demo dataset (120 days ending
+              # yesterday) in /tmp, then runs `anometrics` with the args below. Admin-triggered
+              # runs replace the args (CloudRunJobRunner), so the script ends with exec
+              # "$@". The manifest is copied first because `data generate` writes its checksum
+              # back into it. The image must contain /app/data/manifests/demo_live.yaml.
+              command:
+                - sh
+                - -c
+                - >-
+                  set -e;
+                  mkdir -p /tmp/demo/manifests;
+                  cp /app/data/manifests/demo_live.yaml /tmp/demo/manifests/demo_live.yaml;
+                  anometrics data generate /tmp/demo/manifests/demo_live.yaml;
+                  exec anometrics "$@"
+                - anometrics
+              args:
+                - pipeline
+                - --source
+                - all
+                - --manifest
+                - /tmp/demo/manifests/demo_live.yaml
               resources:
                 limits:
                   memory: 512Mi

@@ -6,9 +6,10 @@ Everything needed to run Anometrics on Google Cloud. The full walkthrough is [do
 | --- | --- |
 | `nginx.conf` | Template for the web image: serves the Angular build, SPA fallback, gzip, security headers, `/api/` proxied to `API_UPSTREAM` |
 | `cloudrun/api.service.yaml`, `web.service.yaml` | Cloud Run services (min 0, max 2) |
-| `cloudrun/pipeline.job.yaml` | The daily job, `anometrics pipeline --source all` |
+| `cloudrun/pipeline.job.yaml` | The daily job: generates the rolling `demo_live` dataset, then `anometrics pipeline --source all --manifest …` |
 | `cloudrun/migrate.job.yaml` | `anometrics db upgrade` with the migrator database role |
 | `scripts/bootstrap-gcp.sh` | One-time, idempotent project setup |
+| `scripts/monitoring.sh`, `scripts/budget.sh` | Failure alert policy, `/ready` uptime check; billing budget with 50 / 90 / 100 % alerts (see [monitoring](../docs/operations/monitoring-and-logging.md)) |
 | `scripts/scheduler.sh` | Creates or updates the Scheduler job (06:30 `Asia/Kolkata`) |
 | `../.github/workflows/deploy.yml` | The deploy workflow |
 

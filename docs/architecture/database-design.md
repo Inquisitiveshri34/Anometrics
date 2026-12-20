@@ -560,12 +560,12 @@ Initial revision order: `users, refresh_tokens, login_attempts` → `accounts, u
 
 ## 9. Retention (NFR-12)
 
-A weekly maintenance step in the pipeline:
+A weekly maintenance step in the pipeline (`anometrics retention run`, also run as a `retention` child of the pipeline run on Sundays). Cut-offs are counted from the run's `as_of` date; timestamps use 00:00 UTC of that day. All deletes run in one transaction and the run is recorded in `job_runs` (`job_type = 'retention'`, counts in `details`; migration `20270301_0006_job_type_retention` adds the value to the CHECK):
 
 | Data | Keep | Action |
 | --- | --- | --- |
 | daily_metrics | 400 days | Delete older rows |
-| anomalies, alerts (+ events, notifications) | 2 years | Delete older alerts; cascades remove events and notifications; orphaned anomalies deleted |
+| anomalies, alerts (+ events, notifications) | 730 days | Delete older alerts; cascades remove events and notifications; orphaned anomalies deleted |
 | job_runs | 90 days | Delete older; references set to NULL |
 | login_attempts | 30 days | Delete older |
 | refresh_tokens | Expired > 30 days | Delete |

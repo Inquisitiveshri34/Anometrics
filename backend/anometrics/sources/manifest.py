@@ -19,6 +19,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import yaml
 from jsonschema import Draft202012Validator
 
+from anometrics.core.rolling import is_rolling, resolve_rolling
+
 MAX_ROW_ISSUES = 20
 DEFAULT_DATE_FORMAT = "%Y-%m-%d"
 REVEALED_COLUMNS = ("conv_revealed_d0", "conv_revealed_d1", "conv_revealed_d2", "conv_revealed_d3")
@@ -443,7 +445,9 @@ def _anomaly_issues(
     return issues
 
 
-def _validate(path: Path, check_file: bool) -> tuple[list[ManifestIssue], dict[str, Any] | None]:
+def _validate(
+    path: Path, check_file: bool, today: date | None = None
+) -> tuple[list[ManifestIssue], dict[str, Any] | None]:
     try:
         text = Path(path).read_text(encoding="utf-8")
         parsed = yaml.safe_load(text)
@@ -468,6 +472,11 @@ def _validate(path: Path, check_file: bool) -> tuple[list[ManifestIssue], dict[s
         ], None
 
     data: dict[str, Any] = _normalise_dates(parsed)
+    if is_rolling(data):
+        try:
+            data = resolve_rolling(data, today or date.today())
+        except ValueError as exc:
+            return [ManifestIssue("MANIFEST_VALUE", "date_range", str(exc))], None
     issues = _schema_issues(data)
     if issues:
         return issues, None
@@ -487,15 +496,20 @@ def _validate(path: Path, check_file: bool) -> tuple[list[ManifestIssue], dict[s
     return issues, data
 
 
-def validate_manifest(path: Path, *, check_file: bool = True) -> list[ManifestIssue]:
-    """Run checks V1-V11 and return every issue found (empty list = valid)."""
-    return _validate(Path(path), check_file)[0]
+def validate_manifest(
+    path: Path, *, check_file: bool = True, today: date | None = None
+) -> list[ManifestIssue]:
+    """Run checks V1-V11 and return every issue found (empty list = valid).
+
+    `today` resolves a rolling manifest (default: the local date); fixed manifests ignore it.
+    """
+    return _validate(Path(path), check_file, today)[0]
 
 
-def load_manifest(path: Path, *, check_file: bool = True) -> Manifest:
+def load_manifest(path: Path, *, check_file: bool = True, today: date | None = None) -> Manifest:
     """Validate and return a typed manifest; raises `ManifestError` listing every issue."""
     path = Path(path)
-    issues, data = _validate(path, check_file)
+    issues, data = _validate(path, check_file, today)
     if issues or data is None:
         raise ManifestError(issues)
     start = date.fromisoformat(data["date_range"]["start"])
