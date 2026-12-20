@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from anometrics.core.rolling import is_rolling, resolve_rolling
 from anometrics.datagen.injection import DayMetrics, apply_anomaly
 from anometrics.datagen.lag import revealed_conversions
 from anometrics.datagen.profiles import GeneratorError, Profile, load_profiles, resolve_profile
@@ -134,8 +135,17 @@ def _normalise_anomalies(
     return anomalies
 
 
-def generate(manifest: Mapping[str, Any]) -> GeneratedDataset:
-    """Generate all rows of a synthetic manifest. Same manifest (and seed) -> same rows."""
+def generate(manifest: Mapping[str, Any], today: date | None = None) -> GeneratedDataset:
+    """Generate all rows of a synthetic manifest. Same manifest (and seed) -> same rows.
+
+    A rolling manifest is resolved for `today` (default: the local date) first, so the same day
+    always gives the same rows.
+    """
+    if is_rolling(dict(manifest)):
+        try:
+            manifest = resolve_rolling(dict(manifest), today or date.today())
+        except ValueError as exc:
+            raise GeneratorError(str(exc)) from exc
     generator = manifest.get("generator")
     if not isinstance(generator, Mapping):
         raise GeneratorError("manifest has no generator block")

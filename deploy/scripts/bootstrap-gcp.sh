@@ -46,7 +46,8 @@ done
 
 # bind_project ROLE SA  -> grants a project role once
 bind_project() {
-  local role="$1" member="serviceAccount:$(sa_email "$2")"
+  local role="$1" member
+  member="serviceAccount:$(sa_email "$2")"
   if [ -n "$(G projects get-iam-policy "$PROJECT_ID" --flatten='bindings[].members' \
         --filter="bindings.role=$role AND bindings.members=$member" --format='value(bindings.role)')" ]; then
     exists "$2 has $role"
@@ -54,7 +55,8 @@ bind_project() {
 }
 # bind_secret SECRET SA -> lets SA read that one secret
 bind_secret() {
-  local secret="$1" member="serviceAccount:$(sa_email "$2")"
+  local secret="$1" member
+  member="serviceAccount:$(sa_email "$2")"
   if [ -n "$(G secrets get-iam-policy "$secret" --flatten='bindings[].members' \
         --filter="bindings.role=roles/secretmanager.secretAccessor AND bindings.members=$member" \
         --format='value(bindings.role)')" ]; then exists "$2 reads $secret"

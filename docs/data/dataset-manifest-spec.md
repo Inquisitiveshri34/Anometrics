@@ -60,6 +60,7 @@ Rule: manifests and labels for synthetic data are committed; raw CSVs never are 
 | `file` | object | yes | `path` (relative to the manifest file's folder), `format` (`csv`), `delimiter` (default `,`), `encoding` (default `utf-8`), `header` (bool) |
 | `checksum_sha256` | string | yes* | 64 hex chars. *For synthetic sets, written by the generator |
 | `date_range` | object | yes | `start`, `end` (inclusive); `start ≤ end` |
+|  | | | *Rolling form (synthetic manifests, PR-24):* `{rolling_days: N, end: yesterday}`: the range ends the day before the generation or load date and covers N days. Resolved with `data generate --today DATE` / `data validate --today DATE` (default: today) and with `--as-of` when the pipeline loads it; `generator.days` is set to N; the seed becomes `generator.seed` + the date's ordinal, so one day always gives one file. In `injected_anomalies`, `days_before_end: K` replaces `start` (start = end − K days). Example: `data/manifests/demo_live.yaml` |
 | `timezone` | string | yes | IANA name; applies to all dates in the file |
 | `currency` | string | yes | ISO 4217; money columns are in this currency's main unit |
 | `money_unit` | enum | no | `units` (default) or `micros` |

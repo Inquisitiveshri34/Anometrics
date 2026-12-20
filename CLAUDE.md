@@ -103,7 +103,7 @@ Tests drive the system through this CLI, so names and options must match exactly
 | `users link EMAIL` | `--account EXTERNAL_ID` (repeatable) | PR-17 |
 | `accounts add` | `--google-ads CUSTOMER_ID` | PR-21 |
 | `backfill` | `--account EXTERNAL_ID`, `--from DATE`, `--to DATE`, `--dry-run`, `--notify` | PR-22 |
-| `retention run` | `--as-of DATE` | PR-24 |
+| `retention run` | `--as-of DATE`, `--dry-run` | PR-24 |
 | `evaluate` | `--manifest PATH`, `--grid default\|quick`, `--out DIR` | PR-25 |
 
 Accounts are addressed on the CLI by their **external ID** (e.g. `ACC1` in datasets, the 10-digit customer ID for Google Ads). Dates are `YYYY-MM-DD`. Exit code 0 = success, 1 = handled failure (message printed), 2 = usage error.

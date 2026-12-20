@@ -560,15 +560,20 @@ Initial revision order: `users, refresh_tokens, login_attempts` → `accounts, u
 
 ## 9. Retention (NFR-12)
 
-A weekly maintenance step in the pipeline:
+A weekly maintenance step: `anometrics retention run [--as-of DATE] [--dry-run]`, also run as a `retention` child of the pipeline run on Sundays. Age is the only test, counted back from the run's `as_of` date (default today, UTC); timestamp columns use 00:00 UTC of that day. All deletes run in one transaction, so a failure changes nothing. The run is recorded in `job_runs` (`job_type = 'retention'`, counts in `details`; migration `20270301_0006_job_type_retention` adds the value to the CHECK).
 
-| Data | Keep | Action |
+| Data | Deleted when | Also removed |
 | --- | --- | --- |
-| daily_metrics | 400 days | Delete older rows |
-| anomalies, alerts (+ events, notifications) | 2 years | Delete older alerts; cascades remove events and notifications; orphaned anomalies deleted |
-| job_runs | 90 days | Delete older; references set to NULL |
-| login_attempts | 30 days | Delete older |
-| refresh_tokens | Expired > 30 days | Delete |
+| `daily_metrics` | `metric_date` more than 400 days before `as_of` | |
+| `alerts` | `metric_date` more than 730 days before `as_of`, whatever their status (an old open alert is deleted too) | their `alert_events` and `notifications` (cascade) and the anomalies attached to them |
+| `anomalies` with no alert | `metric_date` more than 730 days before `as_of` | |
+| `job_runs` | `started_at` more than 90 days before `as_of` | child runs (cascade); `daily_metrics.last_run_id` and `anomalies.detect_run_id` become NULL |
+| `login_attempts` | `attempted_at` more than 30 days before `as_of` | |
+| `refresh_tokens` | `expires_at` more than 30 days before `as_of` | |
+
+Never deleted: users, accounts, campaigns, settings and their history, campaign mutes, and anything newer than the windows above. The run record of the retention run itself is kept.
+
+**Dry run.** `--dry-run` runs the same deletes inside a transaction, prints how many rows each table would lose, then rolls back. It writes no `job_runs` row.
 
 ## 10. Sizing (demo)
 

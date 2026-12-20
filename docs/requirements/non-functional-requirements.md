@@ -107,6 +107,7 @@ Priority uses the same scale as the functional requirements: **P0** MVP, **P1** 
 | **Requirement** | All components shall log structured JSON with timestamp, level, component, run ID (jobs) or request ID (API), account ID where relevant, and event name. |
 | **Targets** | Every job logs start, per-account result, and end with counts and duration. Failed runs are visible in the UI (FR-20). A failed or missing scheduled run triggers a banner and (in cloud) a log-based alert email to the operator. |
 | **Verification** | Integration test asserts log fields; manual check in Cloud Logging. |
+| **Verification notes (PR-24)** | Every CLI command logs JSON to standard output. `pipeline_finished` carries `run_id`, `status` and `duration_ms` (acceptance test `test_pipeline_logs_a_structured_finish_event`); a test scans a pipeline run's output for secret values. `deploy/scripts/monitoring.sh` creates the log-based failure metric, the operator email policy and the `/ready` uptime check; see [monitoring-and-logging](../operations/monitoring-and-logging.md). Cloud check: break the job on purpose and confirm the email. |
 
 ### NFR-10 — Accessibility · P1
 | | |
@@ -126,14 +127,14 @@ Priority uses the same scale as the functional requirements: **P0** MVP, **P1** 
 | | |
 | --- | --- |
 | **Requirement** | Keep daily metrics for 400 days (enough for year-on-year views later), anomalies and alerts for 2 years, job runs for 90 days. |
-| **Verification** | Retention job with integration test; documented in `operations/runbook.md` (planned). |
+| **Verification** | Retention job with integration test (`test_retention_windows`); runs weekly (Sundays) inside the pipeline and by hand with `anometrics retention run`; documented in [operations/runbook.md](../operations/runbook.md). |
 
 ### NFR-13 — Cost · P1
 | | |
 | --- | --- |
 | **Requirement** | Running the demo deployment should cost close to nothing per month. |
 | **Targets** | Cloud Run services scale to zero; jobs run once a day; images kept small (multi-stage builds); a Google Cloud **billing budget alert** configured before the first deploy. Database hosting option chosen after a cost check (open decision OD1). |
-| **Verification** | Monthly billing check; cost notes in `deployment/cost-and-quotas.md` (planned). |
+| **Verification** | Monthly billing check; cost notes in [deployment/cost-and-quotas.md](../deployment/cost-and-quotas.md). The budget (50 / 90 / 100 % email alerts) is created by `deploy/scripts/budget.sh`; the rolling `demo_live` dataset is generated inside the daily job, so it costs no storage or extra service. |
 
 ### NFR-14 — Compatibility · P1
 | | |

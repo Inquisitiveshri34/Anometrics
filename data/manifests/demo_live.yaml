@@ -1,0 +1,95 @@
+# Rolling synthetic dataset for the live demo: always 120 days ending yesterday.
+# `anometrics data generate <this file>` resolves it for today (or --today DATE); the seed is the
+# seed below plus the date's ordinal, so one day always gives one file. Anomalies are placed
+# relative to the end date (`days_before_end`), so alerts keep appearing in the dashboard.
+schema_version: 1
+dataset_id: demo_live
+title: Live demo (rolling 120 days, ends yesterday)
+description: 2 accounts x 3 campaigns x 120 days ending yesterday, with 3 planted anomalies.
+source: synthetic
+licence:
+  name: generated
+  url: null
+  allows_redistribution: true
+  notes: Created by `anometrics data generate`
+file:
+  path: ../raw/demo_live.csv
+  format: csv
+  delimiter: ","
+  encoding: utf-8
+  header: true
+date_range:
+  rolling_days: 120
+  end: yesterday
+timezone: Asia/Kolkata
+currency: INR
+money_unit: units
+column_map:
+  metric_date: date
+  account_external_id: account
+  campaign_external_id: campaign
+  campaign_name: campaign_name
+  campaign_status: campaign_status
+  impressions: impr
+  clicks: clicks
+  cost: spend
+  conversions: conv
+  conversion_value: revenue
+accounts:
+  - code: LIVE1
+    name: Décor Store (live)
+  - code: LIVE2
+    name: Fitness Club (live)
+generator:
+  seed: 11
+  days: 120
+  weekday_multipliers: [1.0, 1.02, 1.03, 1.0, 0.97, 0.85, 0.80]
+  lag_profile: [0.70, 0.20, 0.07, 0.03]
+  profiles:
+    search_large:
+      base_impressions: 20000
+      trend_pct_per_30d: 2
+      noise_cv: 0.06
+      base_ctr: 0.03
+      base_cpc: 9.5
+      cpc_noise_sd: 0.05
+      base_cvr: 0.03
+      avg_order_value: 1800
+      daily_budget: 8000
+    search_mid:
+      base_impressions: 12000
+      trend_pct_per_30d: 0
+      noise_cv: 0.08
+      base_ctr: 0.035
+      base_cpc: 8.0
+      cpc_noise_sd: 0.06
+      base_cvr: 0.03
+      avg_order_value: 1500
+      daily_budget: 5000
+  accounts:
+    - code: LIVE1
+      name: Décor Store (live)
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C1, name: Campaign X, profile: search_large}
+        - {code: C2, name: Search - Brand, profile: search_large}
+        - {code: C5, name: Search - Generic, profile: search_mid}
+    - code: LIVE2
+      name: Fitness Club (live)
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C3, name: Search - Memberships, profile: search_large}
+        - {code: C4, name: Search - Trials, profile: search_large}
+        - {code: C6, name: Search - Classes, profile: search_mid}
+injected_anomalies:
+  - {id: L01, account: LIVE1, campaign: C1, type: budget_spike, days_before_end: 20,
+     params: {factor: 3.5}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Budget typo}
+  - {id: L02, account: LIVE1, campaign: C2, type: zero_out, days_before_end: 12, duration_days: 2,
+     expected_metrics: [conversions], expected_severity: critical, note: Tag removed in a site deploy}
+  - {id: L03, account: LIVE2, campaign: C4, type: delivery_stop, days_before_end: 5,
+     params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Campaign stopped delivering}
+labels_file: ../labels/demo_live.labels.csv

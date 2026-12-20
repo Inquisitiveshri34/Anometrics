@@ -33,7 +33,7 @@ class CsvDatasetSource:
     name = "dataset"
 
     def __init__(self, manifest_path: Path, *, as_of: date | None = None) -> None:
-        self.manifest: Manifest = load_manifest(Path(manifest_path))
+        self.manifest: Manifest = load_manifest(Path(manifest_path), today=as_of)
         self.as_of = as_of
         extras = extra_columns(self.manifest)
         if extras:
