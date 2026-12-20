@@ -10,9 +10,9 @@ Run on a developer machine (macOS, Apple silicon, Docker Compose stack, dev web 
 | Backend integration + acceptance tests | 259 passed (21 acceptance files) | Pass |
 | Frontend unit tests | 246 passed (28 files); statements 92.6%, lines 94.5% | Pass |
 | `make lint` | ruff, mypy, import-linter, ESLint, Prettier clean | Pass |
-| E2E, Chromium | 57 passed, 0 failed | Pass |
-| E2E, Firefox | 57 passed, 0 failed | Pass |
-| E2E, WebKit (Linux container, see §3) | 57 passed (native macOS WebKit: 2 environment failures, §3) | Pass |
+| E2E, Chromium | 58 passed, 0 failed; `--repeat-each=3`: 0 failed | Pass |
+| E2E, Firefox | 58 passed, 0 failed; `--repeat-each=3`: 0 failed (Chromium + Firefox together: 230 passed) | Pass |
+| E2E, WebKit (Linux container, see §3) | 57 passed; `--repeat-each=3`: 171 passed, 0 failed (native macOS WebKit: 2 environment failures, §3) | Pass |
 | Lighthouse CI (production web image) | see §2 | Pass |
 | Load test (local) | p95 ≤ 24 ms for the three endpoints | Pass (local only) |
 | Load test (Cloud Run) | to record | Open |
