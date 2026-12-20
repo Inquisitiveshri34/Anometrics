@@ -126,7 +126,7 @@ Reason for all of them: "D24: default threshold changed by evaluation evidence".
 | `tests/acceptance/test_pr19_settings.py` | 11 | default settings payload threshold `3.0` → `3.5` |
 | `tests/acceptance/test_pr19_settings.py` | 72 | the value set in the history test `3.5` → `3.0`, so it is still a change from the new default |
 | `tests/acceptance/test_pr25_evaluation.py` | 92 | quick-grid row threshold `3.0` → `3.5` |
-| `frontend/e2e/tests/settings.spec.ts` | 15 and 22 | the threshold the E2E-06 test saves and expects, `3.5` → `3.0` (D24 made 3.5 the default, so saving 3.5 is no longer a change and writes no history row) |
+| `frontend/e2e/tests/settings.spec.ts` | 15 and 22 | the threshold the E2E-06 test saves and expects, `3.5` → `3.2` (D24 made 3.5 the default, so saving 3.5 is no longer a change and writes no history row; 3.2 keeps the intent: a non-default decimal threshold is saved, shown unchanged and audited) |
 
 ## 9. Readability review (AN-107)
 
