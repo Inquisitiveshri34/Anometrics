@@ -355,6 +355,19 @@ If daily values were bell-shaped and independent, P(|z| ≥ 3) ≈ 0.27% per che
 
 That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad data has weekly cycles and heavier tails, so the real rate will be higher; minimum-volume rules, the MAD option and grouping (several metrics → one alert) push it back down. The evaluation measures the real number instead of trusting this estimate.
 
+### 11.3 Measured (PR-25)
+
+The real rate is far above the estimate. At the defaults the replay of four synthetic sets gave **1.8 to 3.7 false alarms per campaign-month** and a median delay of 1 day (details and per-metric breakdown in the [evaluation report](../evaluation/evaluation-report.md)):
+
+| Dataset | Precision | Recall (all / major) | False alarms per campaign-month |
+| --- | --- | --- | --- |
+| `synthetic_v1` | 13.1% | 100% / 100% | 3.49 |
+| `synthetic_seasonal_v1` | 3.5% | 67% / 67% | 3.27 |
+| `synthetic_small_v1` | 9.1% | 75% / 67% | 1.79 |
+| `synthetic_shift_v1` | 13.7% | 100% / 100% | 3.75 |
+
+Most false alarms come from `cpa`, `cvr` and `conversions`. Threshold 3.5 roughly halves them. The defaults were not changed (decision D24).
+
 ### 11.2 Evaluation grid (FR-26)
 
 | Parameter | Values tried |
@@ -364,7 +377,7 @@ That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad dat
 | threshold | 2.5, 3.0, 3.5 |
 | zero_conv_min_baseline | 3, 5 |
 
-18 base combinations (× 2 zero-conversion settings), each scored for precision, recall, F1, median detection delay and false alarms per campaign-month on each labelled dataset. Defaults are chosen from the results and recorded in the decision log.
+18 base combinations (× 2 zero-conversion settings = 36 points), each scored for precision, recall, F1, median detection delay and false alarms per campaign-month on each labelled dataset. Defaults are chosen from the results and recorded in the decision log.
 
 ---
 

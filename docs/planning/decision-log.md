@@ -46,12 +46,14 @@
 | D21 | SearchStream for daily metric reports | Integration | Accepted |
 | D22 | Synthetic, manifest-described data as the primary evaluation set | Evaluation | Accepted |
 | D23 | Email goes only to the addresses in `email_recipients`; linked users get in-app notifications only | Alerts | Accepted |
+| D24 | Detection defaults kept after the first evaluation; threshold 3.5 and ratio-metric severity recommended | Evaluation | Proposed (needs owner decision) |
+| D25 | Same-weekday baseline not adopted yet | Evaluation | Proposed |
 | OD1 | Database hosting | Deployment | **Closed** — external managed PostgreSQL on a free tier (Neon), TLS required (PR-23), see [OD1](#od1--database-hosting-decide-by-m7) |
 | OD2 | Email provider | Alerts | **Closed** — plain SMTP, provider chosen by configuration (PR-20), see [OD2](#od2--email-provider-decide-by-m5) |
 | OD3 | Chart library | Frontend | **Closed** — Chart.js 4 (PR-15), see [OD3](#od3--chart-library-decide-by-m4) |
 | OD4 | Frontend hosting | Deployment | **Closed** — nginx container on Cloud Run (PR-23), see [OD4](#od4--frontend-hosting-decide-by-m7) |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
-| OD6 | Severity of conversion-ratio metrics (cpa, cvr) at low conversion counts | Detection | **Open** — decide in PR-25 (M8) |
+| OD6 | Severity of conversion-ratio metrics (cpa, cvr) at low conversion counts | Detection | **Open** — evidence in the [evaluation report](../evaluation/evaluation-report.md) (PR-25), recommends (a); owner to decide |
 | OD7 | Synthetic `conversion_value` has no lag snapshots (only `conv_revealed_d0..d3` for conversions), so value and conversions disagree on recent days; decide whether the generator should lag value too (related, not open: the `d2`/`d3` effect on stored conversions is recorded under D5) | Evaluation | **Open** — note only, not scheduled |
 
 ---
@@ -172,6 +174,20 @@
 
 ---
 
+### D24 — Defaults after the first evaluation
+- **Date:** 2026-12-20 · **Status:** Proposed (needs the owner's decision)
+- **Context:** PR-25 replayed four labelled datasets over 36 settings ([report](../evaluation/evaluation-report.md)). At the defaults (zscore, W=14, threshold 3.0, `zero_conv_min_baseline` 3) false alarms are 1.8 to 3.7 per campaign-month (target ≤ 1) and precision 3% to 14%.
+- **Options:** (a) keep; (b) threshold 3.5; (c) MAD; (d) window 28.
+- **Decision:** Keep the defaults in PR-25 and record the recommendation. z-score beats MAD on all four sets (supersedes nothing in D2, which stays an option). Window 14 vs 28 is a small difference. Threshold 3.5 about halves false alarms for at most one missed anomaly, but still misses the targets on its own. `zero_conv_min_baseline` 3 vs 5 made no difference on these sets.
+- **Consequences:** D1's "defaults to be confirmed" stays open until the owner picks (b) or (a); picking (b) needs the migration `20270310_0007_detection_defaults.py`, the quick grid and its locked test updated in a follow-up PR. The larger gains are in the ratio-metric severity (OD6) and the zero-conversion retraction defect in the report §5.
+- **Links:** FR-26, D1, D2, D15, OD6, R14, R19.
+
+### D25 — Same-weekday baseline
+- **Date:** 2026-12-20 · **Status:** Proposed
+- **Context:** The question from detection-method §12: do weekends need a baseline of the same weekday?
+- **Decision:** Not adopted now. On `synthetic_seasonal_v1` the volume metrics raised no false alarms; the weekend effect appears in ratio metrics that are already noisy on the other sets. Re-measure after the OD6 and zero-conversion fixes; if seasonal false alarms then stay above the plain set's, adopt a same-weekday baseline in v1.1.
+- **Links:** detection-method §12, R4, evaluation report §5.
+
 ## 4. Open decisions
 
 ### OD1 — Database hosting (decide by M7)
@@ -253,6 +269,8 @@ Run spike AN-032 against criteria C1–C7 in [data-sources §4.1](../data/data-s
 | (b) | Score `cpa`/`cvr` on a log scale | Changes the maths in detection-method §5; needs re-validation |
 | (c) | `cpa` is critical only if `conversions` is also anomalous | Conversions can stay normal while cost explodes (then `cost` already flags it) |
 | (d) | Raise `min_conversions` for `cvr`/`cpa` | Hides small campaigns' ratios entirely (see R5) |
+
+**Evidence from PR-25:** `cpa` and `cvr` matched 3 of 87 detections (of 278) on `synthetic_v1` and none of 79 on the other sets; recommended option (a) as the minimum. Not applied (severity rules are detection code outside PR-25). Still open until the owner decides. See report §4.
 
 **Decide using:** per-metric precision and severity agreement from the PR-25 evaluation across all synthetic sets (the report must break precision down by metric). Related risk: R19.
 

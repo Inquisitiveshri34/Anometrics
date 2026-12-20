@@ -121,17 +121,17 @@ Exact rules: [detection-method](../detection/detection-method.md). Exact wording
 
 ## 8. Success metrics
 
-All targets are **provisional** and will be confirmed after the first evaluation run. No result is reported before it is measured.
+All targets are **provisional** and will be confirmed after the first evaluation run. First run (PR-25, commit `71c1e4a`): see the [evaluation report](../evaluation/evaluation-report.md).
 
 ### 8.1 Detection quality (measured on labelled datasets)
 
 | Metric | Definition | Target |
 | --- | --- | --- |
-| **Recall — major anomalies** | Planted spikes ≥ 3× and zero-conversion events that are flagged | 100% |
-| **Recall — all planted anomalies** | Includes smaller (2×) and gradual ones | Measure and report; aim ≥ 80% |
-| **Precision** | Flags that match a planted anomaly ÷ all flags | Measure and report; aim ≥ 70% on `synthetic_v1` |
-| **False alarms** | Unmatched alerts per campaign per 30 days | ≤ 1 at default settings |
-| **Detection delay** | Days from anomaly date to first alert | Median 0–1 (0 = alerted the morning after) for volume metrics and zero-conversion |
+| **Recall — major anomalies** | Planted spikes ≥ 3× and zero-conversion events that are flagged | 100% — **not met** (100% on `synthetic_v1`, 67% on seasonal and small; [report §7](../evaluation/evaluation-report.md#7-targets-prd-81)) |
+| **Recall — all planted anomalies** | Includes smaller (2×) and gradual ones | Measure and report; aim ≥ 80% — met on 2 of 4 sets (100%, 67%, 75%, 100%) |
+| **Precision** | Flags that match a planted anomaly ÷ all flags | Measure and report; aim ≥ 70% on `synthetic_v1` — **not met** (13.1%) |
+| **False alarms** | Unmatched alerts per campaign per 30 days | ≤ 1 at default settings — **not met** (1.79 to 3.75) |
+| **Detection delay** | Days from anomaly date to first alert | Median 0–1 (0 = alerted the morning after) for volume metrics and zero-conversion — **met** (1) |
 
 ### 8.2 Explainability
 
