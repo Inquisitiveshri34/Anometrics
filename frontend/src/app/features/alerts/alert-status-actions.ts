@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -62,11 +63,14 @@ export class AlertStatusActions {
   });
   private readonly noteField = viewChild<ElementRef<HTMLTextAreaElement>>('noteField');
 
+  constructor() {
+    // The dialog renders after `pending` changes; move focus to its note field once it exists.
+    effect(() => this.noteField()?.nativeElement.focus());
+  }
+
   protected open(target: UserStatus): void {
     this.note.set('');
     this.pending.set(target);
-    // The dialog renders on the next change detection; focus its first field then.
-    queueMicrotask(() => this.noteField()?.nativeElement.focus());
   }
 
   protected cancel(): void {

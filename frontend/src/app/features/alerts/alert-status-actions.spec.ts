@@ -59,6 +59,15 @@ describe('AlertStatusActions', () => {
     expect(root.querySelectorAll('button').length).toBe(0);
   });
 
+  it('moves keyboard focus to the note field when the dialog opens', () => {
+    const { fixture, root, byId } = setup('open');
+    document.body.appendChild(root);
+    byId('status-acknowledge')?.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(byId('status-note'));
+    root.remove();
+  });
+
   it('sends the status and note when confirmed, then reports the updated alert', () => {
     const { fixture, byId, http } = setup('open');
     byId('status-acknowledge')?.click();
