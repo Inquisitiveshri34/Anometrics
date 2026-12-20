@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Engine
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from anometrics.core.clock import Clock, SystemClock
 from anometrics.core.errors import AnometricsError, LockNotAcquired
 from anometrics.core.logging import bind_account, bind_run, get_logger, unbind_account
-from anometrics.core.timeutil import local_today
+from anometrics.core.timeutil import local_today, simulated_run_time
 from anometrics.detect import CampaignActivity, DetectionSettings, score_campaign, targets_for
 from anometrics.jobs.context import RunContext
 from anometrics.jobs.locks import advisory_lock
@@ -198,6 +198,8 @@ class DetectJob:
         settings = settings_repo.get_detection_settings(session, account.id)
         now = ctx.clock.now()
         run_date = as_of or local_today(account.time_zone, now)  # §4.1
+        # A replay (`--as-of`) records what it finds at the simulated run time, not the wall clock.
+        stamp = simulated_run_time(as_of, account.time_zone) if as_of else None
         counts = _Counts()
         for campaign in anomalies_repo.get_campaigns(session, account.id):
             part = _Counts()
@@ -205,7 +207,14 @@ class DetectJob:
                 # A savepoint per campaign: one failing campaign cannot spoil the others.
                 with session.begin_nested():
                     self._detect_campaign(
-                        session, ctx, campaign, settings, run_date, dirty.get(campaign.id, ()), part
+                        session,
+                        ctx,
+                        campaign,
+                        settings,
+                        run_date,
+                        dirty.get(campaign.id, ()),
+                        part,
+                        stamp,
                     )
             except Exception as exc:
                 ctx.logger.error(
@@ -228,6 +237,7 @@ class DetectJob:
         run_date: date,
         dirty_dates: Collection[date],
         counts: _Counts,
+        stamp: datetime | None = None,
     ) -> None:
         window = settings.window_days
         targets = targets_for(run_date, settings, dirty_dates)
@@ -252,20 +262,20 @@ class DetectJob:
         affected: set[date] = set()
         changed: set[uuid.UUID] = set()
         for anomaly in result.anomalies:
-            stored = anomalies_repo.upsert_anomaly(session, campaign.id, anomaly, ctx.run_id)
+            stored = anomalies_repo.upsert_anomaly(session, campaign.id, anomaly, ctx.run_id, stamp)
             affected.add(anomaly.day)
             if stored.created or stored.reactivated:
                 changed.add(stored.id)
                 counts.anomalies_created += 1
         for metric, day in result.retractions:
-            if anomalies_repo.retract(session, campaign.id, metric, day, ctx.run_id):
+            if anomalies_repo.retract(session, campaign.id, metric, day, ctx.run_id, stamp):
                 counts.anomalies_retracted += 1
                 affected.add(day)
 
         muted = alerts_repo.is_campaign_muted(session, campaign.id, ctx.clock.now())
         for day in sorted(affected):
             sync = alerts_repo.sync_alert(
-                session, campaign, day, changed_anomaly_ids=changed, muted_now=muted
+                session, campaign, day, changed_anomaly_ids=changed, muted_now=muted, at=stamp
             )
             if sync.created:
                 counts.alerts_created += 1

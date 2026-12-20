@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AlertDetailPage } from './alert-detail-page';
+import { AlertDetailPage, deliveryRows } from './alert-detail-page';
 
 const ID = '5d2b0000-0000-4000-8000-000000000001';
 
@@ -299,5 +299,88 @@ describe('AlertDetailPage', () => {
     expect(root.querySelector('[role="alert"]')!.textContent).toContain('Could not load');
     expect(root.querySelector('[data-testid="not-found"]')).toBeNull();
     expect(root.querySelector('[data-testid="alert-headline"]')).toBeNull();
+  });
+});
+
+describe('deliveryRows', () => {
+  const email = (status: string, recipient = 'm***@example.com', severity = 'critical') => ({
+    channel: 'email',
+    recipient,
+    status,
+    severity,
+  });
+  const inApp = (status: string, recipient = 'u***@example.com', severity = 'critical') => ({
+    channel: 'in_app',
+    recipient,
+    status,
+    severity,
+  });
+
+  it('always names both channels', () => {
+    expect(deliveryRows([]).map((r) => r.text)).toEqual(['In-app: not sent', 'Email not sent']);
+  });
+
+  it('reports sent mail and in-app notifications', () => {
+    const rows = deliveryRows([inApp('sent'), inApp('sent'), email('sent')]);
+    expect(rows[0].text).toBe('In-app: sent to 2 people');
+    expect(rows[1]).toEqual({
+      channel: 'email',
+      text: 'Email sent to m***@example.com',
+      state: 'ok',
+    });
+  });
+
+  it('says "Email not delivered" for a failed email while in-app still shows', () => {
+    const rows = deliveryRows([inApp('sent'), email('failed')]);
+    expect(rows[0].state).toBe('ok');
+    expect(rows[1]).toEqual({ channel: 'email', text: 'Email not delivered', state: 'failed' });
+  });
+
+  it('names who missed it when only some recipients failed', () => {
+    const rows = deliveryRows([email('sent', 'a***@x.com'), email('failed', 'b***@x.com')]);
+    expect(rows[1].text).toBe('Email not delivered to 1 recipient (b***@x.com)');
+  });
+
+  it('explains a muted campaign', () => {
+    const rows = deliveryRows([inApp('skipped_muted'), email('skipped_muted')]);
+    expect(rows.map((r) => r.text)).toEqual([
+      'In-app: not sent (campaign muted)',
+      'Email not sent (campaign muted)',
+    ]);
+  });
+
+  it('counts people and recipients once after a severity update', () => {
+    // 3 people were told at warning and again at critical; one address got both emails.
+    const people = ['a***@x.com', 'b***@x.com', 'c***@x.com'];
+    const rows = deliveryRows([
+      ...people.map((p) => inApp('sent', p, 'warning')),
+      ...people.map((p) => inApp('sent', p, 'critical')),
+      email('sent', 'm***@example.com', 'warning'),
+      email('sent', 'm***@example.com', 'critical'),
+    ]);
+    expect(rows[0].text).toBe('In-app: sent to 3 people');
+    expect(rows[1]).toEqual({
+      channel: 'email',
+      text: 'Email sent to m***@example.com (alert + 1 update)',
+      state: 'ok',
+    });
+  });
+
+  it('says how many updates when severity rose twice', () => {
+    const rows = deliveryRows([
+      email('sent', 'm***@example.com', 'info'),
+      email('sent', 'm***@example.com', 'warning'),
+      email('sent', 'm***@example.com', 'critical'),
+    ]);
+    expect(rows[1].text).toBe('Email sent to m***@example.com (alert + 2 updates)');
+  });
+
+  it('lists a failed recipient once even when both the alert and its update failed', () => {
+    const rows = deliveryRows([
+      email('sent', 'a***@x.com', 'warning'),
+      email('failed', 'b***@x.com', 'warning'),
+      email('failed', 'b***@x.com', 'critical'),
+    ]);
+    expect(rows[1].text).toBe('Email not delivered to 1 recipient (b***@x.com)');
   });
 });

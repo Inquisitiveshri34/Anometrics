@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -122,3 +122,112 @@ def mark_read(
         {"id": notification_id, "user": user_id, "scope": list(scope), "at": at},
     ).first()
     return row is not None
+
+
+# -- email (FR-10) -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class EmailTarget:
+    """An alert that should be emailed, with who gets it."""
+
+    alert_id: uuid.UUID
+    account_id: uuid.UUID
+    campaign_id: uuid.UUID
+    campaign_name: str
+    metric_date: date
+    severity: str
+    recipients: list[str]
+    is_update: bool  # an email for a lower severity of this alert already went out
+    is_muted: bool
+
+
+_SEVERITY_ORDER = "CASE {col} WHEN 'critical' THEN 2 WHEN 'warning' THEN 1 ELSE 0 END"
+
+
+def load_email_targets(
+    session: Session, alert_ids: Sequence[uuid.UUID], at: datetime
+) -> list[EmailTarget]:
+    """Alerts whose account has email on, recipients, and a minimum severity they reach.
+
+    Retracted alerts send no email.
+    """
+    if not alert_ids:
+        return []
+    rows = session.execute(
+        text(
+            "SELECT a.id, a.account_id, a.campaign_id, c.name, a.metric_date, a.severity, "
+            "  s.email_recipients, "
+            "  EXISTS (SELECT 1 FROM notifications p WHERE p.alert_id = a.id "
+            "    AND p.channel = 'email' AND p.status IN ('sent', 'failed') "
+            "    AND p.alert_severity <> a.severity), "
+            "  EXISTS (SELECT 1 FROM campaign_mutes m WHERE m.campaign_id = a.campaign_id "
+            "    AND m.starts_at <= :at AND m.ends_at > :at) "
+            "FROM alerts a JOIN campaigns c ON c.id = a.campaign_id "
+            "JOIN detection_settings s ON s.account_id = a.account_id "
+            "WHERE a.id = ANY(:ids) AND a.status <> 'retracted' AND s.email_enabled "
+            "AND cardinality(s.email_recipients) > 0 "
+            "AND "
+            + _SEVERITY_ORDER.format(col="a.severity")
+            + " >= "
+            + _SEVERITY_ORDER.format(col="s.email_min_severity")
+            + " "
+            "ORDER BY a.metric_date, a.created_at, a.id"
+        ),
+        {"ids": list(alert_ids), "at": at},
+    ).all()
+    return [
+        EmailTarget(
+            alert_id=r[0],
+            account_id=r[1],
+            campaign_id=r[2],
+            campaign_name=r[3],
+            metric_date=r[4],
+            severity=r[5],
+            recipients=list(dict.fromkeys(addr.strip() for addr in r[6] if addr.strip())),
+            is_update=bool(r[7]),
+            is_muted=bool(r[8]),
+        )
+        for r in rows
+    ]
+
+
+def claim_email(
+    session: Session, alert_id: uuid.UUID, recipient: str, severity: str, *, status: str
+) -> uuid.UUID | None:
+    """Reserve the one email row for `(alert, recipient, severity)`; None when it exists already.
+
+    The unique key is what stops a second send, however often the pipeline runs.
+    """
+    return session.execute(
+        text(
+            "INSERT INTO notifications (alert_id, user_id, channel, recipient, alert_severity, "
+            "  status, attempts) VALUES (:a, NULL, 'email', :r, :s, :status, 0) "
+            "ON CONFLICT (alert_id, channel, recipient, alert_severity) DO NOTHING RETURNING id"
+        ),
+        {"a": alert_id, "r": recipient, "s": severity, "status": status},
+    ).scalar()
+
+
+def finish_email(
+    session: Session,
+    notification_id: uuid.UUID,
+    *,
+    sent: bool,
+    attempts: int,
+    error: str | None,
+    at: datetime,
+) -> None:
+    session.execute(
+        text(
+            "UPDATE notifications SET status = :status, attempts = :attempts, "
+            "  last_error = :error, sent_at = :sent_at WHERE id = :id"
+        ),
+        {
+            "id": notification_id,
+            "status": "sent" if sent else "failed",
+            "attempts": attempts,
+            "error": error,
+            "sent_at": at if sent else None,
+        },
+    )

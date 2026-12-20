@@ -831,6 +831,8 @@ export interface components {
             recipient: string;
             /** Sent At */
             sent_at: string | null;
+            /** Severity */
+            severity: string;
             /** Status */
             status: string;
         };

@@ -60,7 +60,8 @@ def seed_demo(
 
     `until` defaults to `date_range.end + 1 day`, so the last data day is scored too.
     `after_first_day` runs once the first day has created the accounts: the E2E fixture links its
-    users then, so they are in place before the first alert is notified.
+    users and sets the email recipients then, so they are in place before the first alert is
+    notified.
     """
     if not _data_is_current(manifest_path):
         _generate(manifest_path)
@@ -76,7 +77,7 @@ def seed_demo(
         ).run(as_of=as_of)
         if on_day is not None:
             on_day(as_of, result.status)
-        if result.status != "succeeded":
+        if result.status == "failed":  # `partial` (for example a mail failure) carries on
             raise AnometricsError(
                 f"pipeline for {as_of} finished {result.status}; seeding stopped", "SEED_FAILED"
             )
@@ -157,6 +158,25 @@ def link_e2e_users(engine: Engine) -> None:
         session.commit()
 
 
+# Account external ID -> who receives its alert emails in the E2E fixture (PR-20).
+E2E_RECIPIENTS: dict[str, str] = {"ACC1": "meera@example.com", "ACC2": "arjun@example.com"}
+
+
+def set_e2e_recipients(engine: Engine) -> None:
+    """Switch email alerts on for the demo accounts, with the E2E users as recipients."""
+    with engine.begin() as conn:
+        for external_id, address in E2E_RECIPIENTS.items():
+            conn.execute(
+                text(
+                    "UPDATE detection_settings SET email_enabled = true, "
+                    "  email_recipients = ARRAY[CAST(:address AS text)] "
+                    "WHERE account_id IN (SELECT id FROM accounts "
+                    "  WHERE source = 'dataset' AND external_id = :external_id)"
+                ),
+                {"address": address, "external_id": external_id},
+            )
+
+
 def seed_e2e_fixture(engine: Engine, password: str) -> None:
     """Create the E2E users and their account links. Safe to run again."""
     seed_e2e_users(engine, password)
@@ -176,10 +196,15 @@ def seed_e2e(
         _generate(manifest_path)
     reset_dataset(engine, manifest_path)
     seed_e2e_users(engine, password)
+
+    def after_first_day() -> None:
+        link_e2e_users(engine)
+        set_e2e_recipients(engine)
+
     return seed_demo(
         manifest_path,
         engine,
         until=until,
         on_day=on_day,
-        after_first_day=lambda: link_e2e_users(engine),
+        after_first_day=after_first_day,
     )

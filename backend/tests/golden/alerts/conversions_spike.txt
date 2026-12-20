@@ -1,0 +1,17 @@
+Subject: [Info] Campaign X: conversions 3.0× normal
+
+INFO ◆  ·  Décor Store  ·  Campaign X
+
+Conversions were 3.0× the 14-day average for Campaign X on 16 Dec 2026 (30 vs 10).
+
+What to check: No action needed. You may want to find out what worked.
+
+View alert:            https://app.example/alerts/5d2b0c1e-0000-4000-8000-000000000001
+View campaign chart:   https://app.example/campaigns/c9e0-0001?metric=cost
+Mute this campaign:    https://app.example/campaigns/c9e0-0001?mute=1
+
+Details
+Compared with 14 days (2–15 Dec 2026) · average 10 · typical variation 1 · z-score 5.0 (alerts start at 3.0) · method: average and standard deviation
+
+You get this email because email alerts are on for Décor Store.
+Change alert settings: https://app.example/settings

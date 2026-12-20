@@ -1,0 +1,17 @@
+Subject: [Critical] Campaign X: spend 3.2× normal
+
+CRITICAL ▲  ·  Décor Store  ·  Campaign X
+
+Spend is 3.2× the 14-day average for Campaign X (₹12,400 vs ₹3,880) on 16 Dec 2026. This has continued for 3 days.
+
+What to check: Check recent budget or bid changes, new keywords or audiences, and whether the campaign's daily budget was edited.
+
+View alert:            https://app.example/alerts/5d2b0c1e-0000-4000-8000-000000000001
+View campaign chart:   https://app.example/campaigns/c9e0-0001?metric=cost
+Mute this campaign:    https://app.example/campaigns/c9e0-0001?mute=1
+
+Details
+Compared with 14 days (2–15 Dec 2026) · average ₹3,880 · typical variation ₹420 · z-score 20.3 (alerts start at 3.0) · method: average and standard deviation
+
+You get this email because email alerts are on for Décor Store.
+Change alert settings: https://app.example/settings

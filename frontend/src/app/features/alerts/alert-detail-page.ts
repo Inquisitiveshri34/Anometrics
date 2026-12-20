@@ -123,6 +123,83 @@ export interface EventRow {
   note: string | null;
 }
 
+export interface DeliveryRow {
+  channel: 'in_app' | 'email';
+  /** "Email sent to m***@example.com", "Email not delivered", "Email not sent". */
+  text: string;
+  state: 'ok' | 'failed' | 'none';
+}
+
+interface NotificationLike {
+  channel: string;
+  recipient: string;
+  status: string;
+  /** The alert's severity when the notification was made; a higher one is an update. */
+  severity: string;
+}
+
+const SEVERITY_ORDER = ['info', 'warning', 'critical'];
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function unique(values: readonly string[]): string[] {
+  return [...new Set(values)];
+}
+
+/**
+ * One line per channel: what happened to the notification(s) of this alert.
+ *
+ * When the severity rises, every person gets a second notification (an update), so people and
+ * recipients are counted once: in-app by the notifications of the highest severity, email by
+ * address, with the number of updates after it.
+ */
+export function deliveryRows(notifications: readonly NotificationLike[]): DeliveryRow[] {
+  const rows: DeliveryRow[] = [];
+
+  const inApp = notifications.filter((n) => n.channel === 'in_app');
+  const inAppSent = inApp.filter((n) => n.status === 'sent');
+  if (inAppSent.length > 0) {
+    const top = Math.max(...inAppSent.map((n) => SEVERITY_ORDER.indexOf(n.severity)));
+    const people = inAppSent.filter((n) => SEVERITY_ORDER.indexOf(n.severity) === top).length;
+    rows.push({
+      channel: 'in_app',
+      text: `In-app: sent to ${plural(people, 'person', 'people')}`,
+      state: 'ok',
+    });
+  } else if (inApp.some((n) => n.status === 'skipped_muted')) {
+    rows.push({ channel: 'in_app', text: 'In-app: not sent (campaign muted)', state: 'none' });
+  } else {
+    rows.push({ channel: 'in_app', text: 'In-app: not sent', state: 'none' });
+  }
+
+  const email = notifications.filter((n) => n.channel === 'email');
+  const sent = email.filter((n) => n.status === 'sent');
+  const failed = email.filter((n) => n.status === 'failed');
+  if (failed.length > 0) {
+    const missed = unique(failed.map((n) => n.recipient));
+    const detail =
+      sent.length > 0
+        ? ` to ${plural(missed.length, 'recipient', 'recipients')} (${missed.join(', ')})`
+        : '';
+    rows.push({ channel: 'email', text: `Email not delivered${detail}`, state: 'failed' });
+  } else if (sent.length > 0) {
+    const updates = unique(sent.map((n) => n.severity)).length - 1;
+    const note = updates > 0 ? ` (alert + ${plural(updates, 'update', 'updates')})` : '';
+    rows.push({
+      channel: 'email',
+      text: `Email sent to ${unique(sent.map((n) => n.recipient)).join(', ')}${note}`,
+      state: 'ok',
+    });
+  } else if (email.some((n) => n.status === 'skipped_muted')) {
+    rows.push({ channel: 'email', text: 'Email not sent (campaign muted)', state: 'none' });
+  } else {
+    rows.push({ channel: 'email', text: 'Email not sent', state: 'none' });
+  }
+  return rows;
+}
+
 @Component({
   selector: 'app-alert-detail-page',
   imports: [NotFound, SeverityBadge, TrendChart, RouterLink, AlertStatusActions, MuteDialog],
@@ -196,6 +273,10 @@ export class AlertDetailPage {
       retracted: a.status !== 'active',
     }));
   });
+
+  protected readonly deliveries = computed<DeliveryRow[]>(() =>
+    deliveryRows(this.alert()?.notifications ?? []),
+  );
 
   protected readonly events = computed<EventRow[]>(() =>
     (this.alert()?.events ?? []).map((e) => ({

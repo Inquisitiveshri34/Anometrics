@@ -7,9 +7,21 @@
     <h1>{{ campaign()?.name ?? 'Campaign' }}</h1>
     @if (campaign(); as c) {
       @if (mutedLabel(); as muted) {
-        <p class="muted" data-testid="muted-label">{{ muted }}</p>
+        @if (!muteFlow()) {
+          <p class="muted" data-testid="muted-label">{{ muted }}</p>
+        }
       }
       <p class="account">{{ c.account_name }}</p>
+      @if (muteFlow()) {
+        <div class="mute-flow" data-testid="mute-flow">
+          <app-mute-dialog
+            [campaignId]="c.id"
+            [mutedUntil]="c.muted_until ?? null"
+            [muteId]="c.muted_mute_id ?? null"
+            [openOnStart]="true"
+          />
+        </div>
+      }
     }
   </header>
 

@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 7
     demo_password: str = "demo-password-123"
+    # Email (PR-20). `smtp` sends through MAIL_HOST; `memory` and `failing` are for tests only.
+    mail_backend: Literal["smtp", "memory", "failing"] = "smtp"
+    mail_host: str = "localhost"
+    mail_port: int = 1025
+    mail_from: str = "alerts@anometrics.local"
+    mail_username: str = ""
+    mail_password: str = ""
+    mail_use_tls: bool = False
+    mail_retry_base_seconds: float = 2.0
 
     @model_validator(mode="after")
     def _check_signing_key(self) -> Settings:

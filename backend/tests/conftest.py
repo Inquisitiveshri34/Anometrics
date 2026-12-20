@@ -11,6 +11,20 @@ from fastapi.testclient import TestClient
 os.environ.setdefault("ANOMETRICS_ENV", "ci")
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--update-golden",
+        action="store_true",
+        default=False,
+        help="rewrite tests/golden/alerts/*.txt from the current templates",
+    )
+
+
+@pytest.fixture
+def update_golden(request: pytest.FixtureRequest) -> bool:
+    return bool(request.config.getoption("--update-golden"))
+
+
 @pytest.fixture
 def app() -> FastAPI:
     from anometrics.core.config import get_settings

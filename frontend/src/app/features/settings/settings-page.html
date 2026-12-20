@@ -105,10 +105,21 @@
             [value]="f.recipients"
             [attr.aria-invalid]="errors()['channels.email_recipients'] ? 'true' : null"
             [attr.aria-describedby]="
-              errors()['channels.email_recipients'] ? 'err-recipients' : null
+              errors()['channels.email_recipients']
+                ? 'hint-recipients err-recipients'
+                : 'hint-recipients'
             "
             (input)="setRecipients($event)"
           ></textarea>
+          <p class="hint" id="hint-recipients">
+            Only these addresses receive email. People linked to this account still get in-app
+            alerts.
+          </p>
+          @if (noRecipients()) {
+            <p class="field-warning" role="status" data-testid="email-recipients-warning">
+              No one will receive email until you add an address.
+            </p>
+          }
           @if (errors()['channels.email_recipients']; as message) {
             <p
               class="field-error"

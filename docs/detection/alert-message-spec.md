@@ -9,6 +9,7 @@
 | Author | Diya Shrivastava |
 | Last updated | 2026-12-17 |
 | Code | `backend/anometrics/alerts/templates/` (pure functions; Jinja2 templates for email HTML/text) |
+| Golden files | [`backend/tests/golden/alerts/`](../../backend/tests/golden/alerts/) (one per metric × direction, plus zero-conversion, grouped, persistent and update) |
 | Related | [detection-method](detection-method.md) · [FR-10, FR-19](../requirements/functional-requirements.md#e4--alerts) · [NFR-05](../requirements/non-functional-requirements.md#nfr-05--explainability--p0) · [personas](../requirements/personas.md) |
 
 ---
@@ -236,6 +237,16 @@ Shows the full anatomy (§3), all anomalies in a table (metric, direction, obser
 | **Formatting tests** | INR grouping (₹1,24,000), decimals below 100, percentages under 1%, fractional conversions |
 | **Escaping test** | Campaign named `<script>alert(1)</script>` is escaped in HTML |
 | **Readability review** | 10 sampled alerts read by a non-technical person; result recorded in the evaluation report |
+
+### 10.1 Wording decisions made while implementing (PR-20)
+
+| Topic | Decision |
+| --- | --- |
+| Persistent change | `n` counts the days in a row **including the alert day**; the suffix appears once the same metric and direction were also flagged on the 2 days before (n ≥ 3). |
+| Zero observed value | Volume headlines say "fell to zero" (not "₹0"); the change reads "100% below". |
+| Metrics without a row in §7 | A warning or critical change the table does not list (for example a click-through-rate spike) gets: "Check recent changes to budgets, bids, targeting and ads, and compare the other changes listed in this alert." Info alerts always get the "No action needed" line. |
+| Links in emails | Campaign chart: `/campaigns/{id}?metric={headline metric}`; mute: `/campaigns/{id}?mute=1` (the campaign page opens the mute dialog for an unmuted campaign, or shows "Muted until …" with Change mute / End mute, and then removes `mute=1` from the URL). |
+| Retracted alerts | No email (as specified); the in-app retraction text is not part of PR-20. |
 
 ## 11. Change control
 

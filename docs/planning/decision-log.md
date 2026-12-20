@@ -45,8 +45,9 @@
 | D20 | PostgreSQL advisory locks for job concurrency | Operations | Accepted |
 | D21 | SearchStream for daily metric reports | Integration | Accepted |
 | D22 | Synthetic, manifest-described data as the primary evaluation set | Evaluation | Accepted |
+| D23 | Email goes only to the addresses in `email_recipients`; linked users get in-app notifications only | Alerts | Accepted |
 | OD1 | Database hosting | Deployment | **Open** — decide by M7 |
-| OD2 | Email provider | Alerts | **Open** — decide by M5 |
+| OD2 | Email provider | Alerts | **Closed** — plain SMTP, provider chosen by configuration (PR-20), see [OD2](#od2--email-provider-decide-by-m5) |
 | OD3 | Chart library | Frontend | **Closed** — Chart.js 4 (PR-15), see [OD3](#od3--chart-library-decide-by-m4) |
 | OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
@@ -164,6 +165,11 @@
 - **Decision:** manifest-described synthetic datasets with planted anomalies, multiple stress variants, and an optional public dataset (OD5).
 - **Consequences:** + measurable precision/recall; + reproducible. − risk of optimistic results (R14), stated openly in the report.
 
+### D23 — Who receives alert email
+- **Context:** users are linked to accounts for access (they see its data and get in-app notifications); an email address is not necessarily a user (a shared inbox, an owner who never logs in).
+- **Decision:** email goes only to the addresses in the account's `email_recipients`; users linked to the account get in-app notifications only. An empty list means no email (the default). The settings page says so next to the field and warns when email is on with an empty list; saving that is still allowed.
+- **Consequences:** + no one is emailed by surprise, and recipients need not be users. − a linked user who wants email must also be listed; an account with email on and an empty list silently sends nothing, hence the warning.
+
 ---
 
 ## 4. Open decisions
@@ -179,6 +185,20 @@
 
 ### OD2 — Email provider (decide by M5)
 Options: a transactional email API (free tier), or SMTP from an existing mailbox with an app password. **Criteria:** deliverability, free quota vs demo volume, API simplicity, no domain verification blockers. Locally, mailpit is used regardless.
+
+**Decision (PR-20): OD2 closed — plain SMTP (Python `smtplib`), configured only through `MAIL_*` environment variables.**
+
+| Criterion | SMTP (chosen) | Transactional HTTP API |
+| --- | --- | --- |
+| Code paths | One: the same `SmtpMailer` talks to Mailpit locally and to any real server in the cloud | A second `ApiMailer` for the cloud next to SMTP for Mailpit, so the cloud path would never be exercised locally |
+| Dependencies | None (standard library) | A vendor SDK or HTTP client, plus an API key to manage |
+| Provider lock-in | None: any provider's SMTP relay, or a mailbox with an app password, works by changing five variables | Tied to one vendor's payload format |
+| Domain verification | Not needed for a mailbox with an app password; a relay needs it only if it is chosen | Usually required before sending |
+| Deliverability / free quota | Decided by the SMTP server picked at deployment (PR-27); not a property of the code | Same |
+
+The code keeps the choice open on purpose: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_USE_TLS` select the server, and the `Mailer` protocol (`alerts/mailer.py`) lets an `ApiMailer` be added later without touching the notify job. The concrete SMTP server, its quota and its deliverability check are recorded here when the cloud environment is set up. In-app notifications stay the primary channel (R8): a failed email never blocks them.
+
+**Delivery rules decided with it:** up to 3 attempts with a wait of `base` then `2 × base` seconds in between (`MAIL_RETRY_BASE_SECONDS`, default 2); a unique key `(alert, channel, recipient, severity)` makes a repeat run send nothing; a severity increase is a new key and gives an `Update:` email; a failed email is stored as `failed` with its attempts and error and counted in `job_runs.notifications_failed`, and the notify run (and so the pipeline run) finishes `partial`, not `failed`, because the in-app notification went out. The demo replay stops only on `failed`.
 
 ### OD3 — Chart library (decide by M4)
 Options: ECharts (via an Angular wrapper), Chart.js (via a wrapper), D3 (hand-built). **Criteria:** shaded band + markers, keyboard/screen-reader support or easy table fallback, bundle size, Angular-version compatibility, licence. The `TrendChartComponent` wrapper keeps the choice swappable.

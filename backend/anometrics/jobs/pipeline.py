@@ -104,6 +104,7 @@ class PipelineJob:
             anomalies_retracted=detect.anomalies_retracted,
             alerts_created=detect.alerts_created,
             notifications_sent=notify.notifications_sent,
+            notifications_failed=notify.notifications_failed,
             rows_read=sum(s.rows_read for s in ingest.summaries),
             rows_upserted=sum(s.rows_upserted for s in ingest.summaries),
             rows_filled=sum(s.rows_filled for s in ingest.summaries),
@@ -120,6 +121,7 @@ class PipelineJob:
         anomalies_retracted: int = 0,
         alerts_created: int = 0,
         notifications_sent: int = 0,
+        notifications_failed: int = 0,
         rows_read: int = 0,
         rows_upserted: int = 0,
         rows_filled: int = 0,
@@ -139,6 +141,7 @@ class PipelineJob:
                 anomalies_retracted=anomalies_retracted,
                 alerts_created=alerts_created,
                 notifications_sent=notifications_sent,
+                notifications_failed=notifications_failed,
                 error_code=error_code,
                 error_message=error_message,
             )

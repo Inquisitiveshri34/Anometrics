@@ -117,6 +117,14 @@ export function toForm(s: Settings): SettingsForm {
   };
 }
 
+/**
+ * True when email alerts are on but no address is listed: nobody will get email. It is a warning,
+ * not an error: the settings can still be saved this way.
+ */
+export function hasNoEmailRecipients(form: SettingsForm): boolean {
+  return form.email && parseRecipients(form.recipients).length === 0;
+}
+
 export function parseRecipients(text: string): string[] {
   return text
     .split(/[,;\n]/)

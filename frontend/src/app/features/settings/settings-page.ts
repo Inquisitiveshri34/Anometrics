@@ -17,6 +17,7 @@ import {
   type FieldErrors,
   type NumberPath,
   type SettingsForm,
+  hasNoEmailRecipients,
   serverErrors,
   toForm,
   toRequest,
@@ -139,6 +140,10 @@ export class SettingsPage {
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly form = signal<SettingsForm | null>(null);
   protected readonly errors = signal<FieldErrors>({});
+  protected readonly noRecipients = computed(() => {
+    const form = this.form();
+    return form !== null && hasNoEmailRecipients(form);
+  });
   protected readonly saving = signal(false);
   protected readonly history = signal<SettingsHistoryPage | null>(null);
   protected readonly historyPage = signal(1);

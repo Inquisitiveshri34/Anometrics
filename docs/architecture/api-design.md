@@ -323,11 +323,11 @@ Item:
     { "type": "created", "at": "2026-12-17T01:05:12Z", "user": null, "from_value": null, "to_value": "critical", "note": null }
   ],
   "notifications": [
-    { "channel": "email", "recipient": "m***@example.com", "status": "sent", "sent_at": "2026-12-17T01:05:40Z" }
+    { "channel": "email", "recipient": "m***@example.com", "status": "sent", "sent_at": "2026-12-17T01:05:40Z", "severity": "critical" }
   ]
 }
 ```
-Email recipients are partly masked in API responses (`m***@example.com`); an in-app notification shows the masked address of its user. Event `user` is masked the same way. `anomaly_count` counts **active** anomalies; `anomalies` lists active ones first, then retracted ones; within each group the order is severity (critical, warning, info), then metric order from the alert-message spec (cost, conversions, clicks, impressions, ctr, cpc, cvr, cpa). The UI and e-mails keep this order. Events also carry `from_value` and `to_value` (statuses or severities).
+Each notification carries the alert `severity` at the time it was made: when severity rises the alert gets a second notification per recipient (an update), so the same person can appear once per severity. Email recipients are partly masked in API responses (`m***@example.com`); an in-app notification shows the masked address of its user. Event `user` is masked the same way. `anomaly_count` counts **active** anomalies; `anomalies` lists active ones first, then retracted ones; within each group the order is severity (critical, warning, info), then metric order from the alert-message spec (cost, conversions, clicks, impressions, ctr, cpc, cvr, cpa). The UI and e-mails keep this order. Events also carry `from_value` and `to_value` (statuses or severities).
 
 **`PATCH /alerts/{alert_id}`**
 ```json

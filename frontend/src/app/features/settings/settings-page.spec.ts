@@ -7,7 +7,7 @@ import { AccountContext } from '../../core/account-context';
 import { errorInterceptor } from '../../core/error-interceptor';
 import { ToastService } from '../../core/toast-service';
 import { SettingsPage } from './settings-page';
-import { serverErrors, toForm, toRequest, validate } from './settings-form';
+import { hasNoEmailRecipients, serverErrors, toForm, toRequest, validate } from './settings-form';
 
 const ACCOUNTS = [{ id: 'acc-1', name: 'Décor Store', last_data_date: '2026-02-14' }];
 
@@ -132,6 +132,21 @@ describe('settings form rules', () => {
     expect(validate(form)['channels.email_recipients']).toContain('at most 10');
   });
 
+  it('warns, without blocking, when email is on and no address is listed', () => {
+    const form = ok();
+    form.email = true;
+    form.recipients = '';
+    expect(hasNoEmailRecipients(form)).toBe(true);
+    expect(validate(form)).toEqual({}); // still allowed to save
+    form.recipients = ' , ';
+    expect(hasNoEmailRecipients(form)).toBe(true);
+    form.recipients = 'meera@example.com';
+    expect(hasNoEmailRecipients(form)).toBe(false);
+    form.recipients = '';
+    form.email = false;
+    expect(hasNoEmailRecipients(form)).toBe(false);
+  });
+
   it('builds the request from the typed text', () => {
     const form = ok();
     form.method = 'mad';
@@ -252,5 +267,27 @@ describe('SettingsPage', () => {
     harness.detectChanges();
     expect(el('field-error-threshold')!.textContent).toContain('Threshold must be');
     expect(TestBed.inject(ToastService).toasts()).toEqual([]);
+  });
+
+  it('shows the recipient hint and a warning that goes away once an address is typed', async () => {
+    const { el, type } = await setup();
+    expect(el('setting-email-recipients')!.parentElement!.textContent).toContain(
+      'Only these addresses receive email. People linked to this account still get in-app alerts.',
+    );
+    expect(el('email-recipients-warning')!.textContent).toContain(
+      'No one will receive email until you add an address.',
+    );
+    type('setting-email-recipients', 'meera@example.com');
+    expect(el('email-recipients-warning')).toBeNull();
+    type('setting-email-recipients', '');
+    expect(el('email-recipients-warning')).not.toBeNull();
+  });
+
+  it('still saves with the warning showing', async () => {
+    const { http, save } = await setup();
+    save();
+    const put = http.expectOne((r) => r.method === 'PUT');
+    put.flush({ ...SETTINGS });
+    http.match((r) => r.url.includes('/settings/history'));
   });
 });

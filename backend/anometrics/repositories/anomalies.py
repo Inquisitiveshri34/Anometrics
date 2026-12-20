@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from anometrics.detect.types import Anomaly, DayRow, Metric
+
+# A replay passes the simulated time as `:at`; live runs pass NULL and get the database clock.
+_NOW = "COALESCE(CAST(:at AS timestamptz), now())"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +74,11 @@ def load_active_flagged(
 
 
 def upsert_anomaly(
-    session: Session, campaign_id: uuid.UUID, anomaly: Anomaly, run_id: uuid.UUID
+    session: Session,
+    campaign_id: uuid.UUID,
+    anomaly: Anomaly,
+    run_id: uuid.UUID,
+    at: datetime | None = None,
 ) -> UpsertedAnomaly:
     """Insert, or refresh the row for `(campaign, date, metric)` and make it active."""
     params = {
@@ -93,6 +100,7 @@ def upsert_anomaly(
         "baseline_days": anomaly.baseline_days,
         "severity": anomaly.severity.value,
         "run_id": run_id,
+        "at": at,
     }
     existing = session.execute(
         text(
@@ -108,11 +116,11 @@ def upsert_anomaly(
                 "INSERT INTO anomalies (campaign_id, metric_date, metric, direction, rule, "
                 "  method, observed, baseline, spread, spread_effective, z_score, ratio, "
                 "  threshold, window_start, window_end, baseline_days, severity, status, "
-                "  detect_run_id) "
+                "  detect_run_id, created_at, updated_at) "
                 "VALUES (:campaign_id, :metric_date, :metric, :direction, :rule, :method, "
                 "  :observed, :baseline, :spread, :spread_effective, :z_score, :ratio, "
                 "  :threshold, :window_start, :window_end, :baseline_days, :severity, "
-                "  'active', :run_id) RETURNING id"
+                "  'active', :run_id, " + _NOW + ", " + _NOW + ") RETURNING id"
             ),
             params,
         ).scalar_one()
@@ -127,7 +135,7 @@ def upsert_anomaly(
             "  spread_effective = :spread_effective, z_score = :z_score, ratio = :ratio, "
             "  threshold = :threshold, window_start = :window_start, window_end = :window_end, "
             "  baseline_days = :baseline_days, severity = :severity, status = 'active', "
-            "  detect_run_id = :run_id, updated_at = now() "
+            "  detect_run_id = :run_id, updated_at = " + _NOW + " "
             "WHERE id = :id AND ((direction, rule, method, observed, baseline, spread, "
             "  spread_effective, z_score, ratio, threshold, window_start, window_end, "
             "  baseline_days, severity, status) IS DISTINCT FROM "
@@ -144,15 +152,21 @@ def upsert_anomaly(
 
 
 def retract(
-    session: Session, campaign_id: uuid.UUID, metric: Metric, day: date, run_id: uuid.UUID
+    session: Session,
+    campaign_id: uuid.UUID,
+    metric: Metric,
+    day: date,
+    run_id: uuid.UUID,
+    at: datetime | None = None,
 ) -> bool:
     """Mark an active anomaly retracted; False when there was nothing active to retract."""
     result = session.execute(
         text(
-            "UPDATE anomalies SET status = 'retracted', detect_run_id = :run, updated_at = now() "
+            "UPDATE anomalies SET status = 'retracted', detect_run_id = :run, "
+            "  updated_at = " + _NOW + " "
             "WHERE campaign_id = :c AND metric_date = :d AND metric = :m AND status = 'active'"
         ),
-        {"c": campaign_id, "d": day, "m": metric.value, "run": run_id},
+        {"c": campaign_id, "d": day, "m": metric.value, "run": run_id, "at": at},
     )
     return bool(getattr(result, "rowcount", 0))
 

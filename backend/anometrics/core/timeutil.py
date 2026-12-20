@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -29,3 +29,13 @@ def local_yesterday(tz_name: str, now_utc: datetime) -> date:
 def date_range(start: date, end: date) -> list[date]:
     """Every date from `start` to `end`, both inclusive; empty when `end < start`."""
     return [start + timedelta(days=i) for i in range((end - start).days + 1)]
+
+
+def simulated_run_time(run_date: date, tz_name: str) -> datetime:
+    """06:30 on `run_date` in `tz_name` (the scheduled run time), as a UTC instant.
+
+    Replays with `--as-of D` stamp what they record with this time instead of the wall clock.
+    """
+    validate_tz(tz_name)
+    local = datetime.combine(run_date, time(6, 30), tzinfo=ZoneInfo(tz_name))
+    return local.astimezone(UTC)

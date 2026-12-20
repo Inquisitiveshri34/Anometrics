@@ -1,0 +1,17 @@
+Subject: [Critical] Campaign X: no conversions recorded
+
+CRITICAL ▲  ·  Décor Store  ·  Campaign X
+
+No conversions were recorded for Campaign X on 16 Dec 2026, although it got 380 clicks (it usually gets about 12 conversions a day). This may be a tracking problem.
+
+What to check: Open your website and complete a test conversion; check that the conversion tag fires and that nothing in a recent site update, consent banner or checkout change blocks it.
+
+View alert:            https://app.example/alerts/5d2b0c1e-0000-4000-8000-000000000001
+View campaign chart:   https://app.example/campaigns/c9e0-0001?metric=cost
+Mute this campaign:    https://app.example/campaigns/c9e0-0001?mute=1
+
+Details
+Compared with 14 days (2–15 Dec 2026) · average 12 · typical variation 1.5 · z-score −9.0 (alerts start at 3.0) · method: average and standard deviation
+
+You get this email because email alerts are on for Décor Store.
+Change alert settings: https://app.example/settings

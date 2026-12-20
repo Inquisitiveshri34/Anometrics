@@ -183,3 +183,34 @@ describe('CampaignPage not found', () => {
     expect(root.querySelector('[data-testid="campaign-header"]')).toBeNull();
   });
 });
+
+describe('the ?mute=1 link from alert emails', () => {
+  const MUTED = {
+    ...CAMPAIGN,
+    muted_until: '2026-01-29T10:00:00Z',
+    muted_mute_id: 'm1',
+  };
+
+  it('opens the mute dialog for an unmuted campaign and removes mute=1 from the URL', async () => {
+    const { root } = await setup('/campaigns/c1?mute=1');
+    expect(root.querySelector('[data-testid="mute-flow"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="mute-confirm"]')).not.toBeNull();
+    expect(TestBed.inject(Router).url).not.toContain('mute=1');
+  });
+
+  it('shows "Muted until" with Change and End mute for a muted campaign, dialog closed', async () => {
+    const { root } = await setup('/campaigns/c1?mute=1', true, MUTED);
+    expect(root.querySelectorAll('[data-testid="muted-label"]')).toHaveLength(1);
+    expect(root.querySelector('[data-testid="muted-label"]')?.textContent).toContain('Muted until');
+    expect(root.querySelector('[data-testid="mute-button"]')?.textContent).toContain('Change mute');
+    expect(root.querySelector('[data-testid="mute-end"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="mute-confirm"]')).toBeNull();
+    expect(TestBed.inject(Router).url).not.toContain('mute=1');
+  });
+
+  it('does nothing special without the parameter', async () => {
+    const { root } = await setup('/campaigns/c1');
+    expect(root.querySelector('[data-testid="mute-flow"]')).toBeNull();
+    expect(root.querySelector('[data-testid="mute-button"]')).toBeNull();
+  });
+});
