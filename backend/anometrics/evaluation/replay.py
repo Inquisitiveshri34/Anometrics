@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
+import structlog
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, create_engine, text
@@ -205,8 +206,9 @@ def evaluate_dataset(
     user_fp = user_marked_false_positives(main_engine)
 
     results: list[PointResult] = []
-    previous_level = logging.root.manager.disable
-    logging.disable(logging.CRITICAL)  # 36 points x ~100 days of job logs would drown the output
+    # 36 points x ~100 days of job logs would drown the output: silence them for the replay.
+    previous = structlog.get_config()
+    structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(logging.CRITICAL))
     try:
         with temporary_database() as engine:
             for point in points:
@@ -228,5 +230,5 @@ def evaluate_dataset(
                     )
                 )
     finally:
-        logging.disable(previous_level)
+        structlog.configure(**previous)
     return DatasetEvaluation(manifest, labels, campaign_months, results)
