@@ -117,6 +117,16 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  actionlint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint all workflows (pinned actionlint image)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+
   dockerfile-lint:
     runs-on: ubuntu-latest
     defaults:
