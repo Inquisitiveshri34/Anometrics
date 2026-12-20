@@ -25,6 +25,10 @@ export type NotificationPage = Schemas['Page_NotificationItem_'];
 export type Settings = Schemas['SettingsOut'];
 export type SettingsRequest = Schemas['SettingsIn'];
 export type SettingsHistoryPage = Schemas['Page_SettingsHistoryItem_'];
+export type JobRun = Schemas['JobRunItem'];
+export type JobRunDetail = Schemas['JobRunDetail'];
+export type JobRunPage = Schemas['Page_JobRunItem_'];
+export type DataStatus = Schemas['StatusOut'];
 export type AlertQuery = NonNullable<paths['/api/v1/alerts']['get']['parameters']['query']>;
 
 /** Optional date range (YYYY-MM-DD, inclusive); omitted bounds use the API defaults. */
@@ -132,6 +136,19 @@ export class ApiClient {
 
   markNotificationRead(id: string): Observable<void> {
     return this.http.post<void>(`${BASE}/notifications/${id}/read`, null);
+  }
+
+  /** Is the data fresh? The banner shows its own state, so a failure here stays quiet. */
+  getStatus(): Observable<DataStatus> {
+    return this.http.get<DataStatus>(`${BASE}/status`, { context: OWN_ERROR_CONTEXT });
+  }
+
+  getJobRuns(query: { page?: number; page_size?: number } = {}): Observable<JobRunPage> {
+    return this.http.get<JobRunPage>(`${BASE}/job-runs`, { params: toParams({ ...query }) });
+  }
+
+  getJobRun(id: string): Observable<JobRunDetail> {
+    return this.http.get<JobRunDetail>(`${BASE}/job-runs/${id}`, { context: OWN_ERROR_CONTEXT });
   }
 
   getSettings(accountId: string): Observable<Settings> {

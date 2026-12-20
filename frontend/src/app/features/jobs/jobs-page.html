@@ -1,0 +1,115 @@
+<div data-testid="jobs-page">
+  <h1>Job runs</h1>
+  <p class="intro">
+    The latest {{ runLimit }} runs. Open a run to see what it did for each account.
+  </p>
+
+  @if (failed()) {
+    <p role="alert" class="error">Could not load the job runs. Try again later.</p>
+  }
+
+  @if (!loading() && !failed() && runs().length === 0) {
+    <app-empty-state title="No runs yet" message="Runs appear here after the first update." />
+  } @else {
+    <div class="scroll" tabindex="0" role="region" aria-label="Job runs">
+      <table data-testid="job-table">
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">Details</span></th>
+            <th scope="col">Job</th>
+            <th scope="col">Trigger</th>
+            <th scope="col">Status</th>
+            <th scope="col">Started</th>
+            <th scope="col">Finished</th>
+            <th scope="col">Result</th>
+            <th scope="col">Error</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            @for (n of [1, 2, 3]; track n) {
+              <tr>
+                <td colspan="8"><div class="skeleton"></div></td>
+              </tr>
+            }
+          }
+          @for (run of runs(); track run.id) {
+            <tr data-testid="job-row" [attr.data-status]="run.status">
+              <td>
+                <button
+                  type="button"
+                  data-testid="job-expand"
+                  [attr.aria-expanded]="isOpen(run.id)"
+                  [attr.aria-label]="
+                    (isOpen(run.id) ? 'Hide' : 'Show') + ' the runs of this ' + run.job_type
+                  "
+                  (click)="toggle(run.id)"
+                >
+                  {{ isOpen(run.id) ? '−' : '+' }}
+                </button>
+              </td>
+              <td>{{ run.job_type }}</td>
+              <td>{{ run.trigger }}</td>
+              <td>
+                <span class="status" [attr.data-status]="run.status">{{ run.status }}</span>
+              </td>
+              <td class="nowrap">{{ formatWhen(run.started_at) }}</td>
+              <td class="nowrap">{{ formatWhen(run.finished_at) }}</td>
+              <td>{{ summarise(run) }}</td>
+              <td data-testid="job-error">
+                @if (run.error_code) {
+                  <strong>{{ run.error_code }}</strong>
+                  @if (run.error_message) {
+                    <span> {{ run.error_message }}</span>
+                  }
+                }
+              </td>
+            </tr>
+            @if (children()[run.id]; as open) {
+              @if (open.status === 'loading') {
+                <tr class="child">
+                  <td></td>
+                  <td colspan="7">Loading…</td>
+                </tr>
+              } @else if (open.status === 'error') {
+                <tr class="child">
+                  <td></td>
+                  <td colspan="7" class="error">Could not load the runs below this one.</td>
+                </tr>
+              } @else if (open.runs.length === 0) {
+                <tr class="child">
+                  <td></td>
+                  <td colspan="7">No runs below this one.</td>
+                </tr>
+              } @else {
+                @for (child of open.runs; track child.id) {
+                  <tr class="child" data-testid="job-child-row" [attr.data-status]="child.status">
+                    <td></td>
+                    <td>{{ child.job_type }}</td>
+                    <td>{{ child.account_name ?? '—' }}</td>
+                    <td>
+                      <span class="status" [attr.data-status]="child.status">{{
+                        child.status
+                      }}</span>
+                    </td>
+                    <td class="nowrap">{{ formatWhen(child.started_at) }}</td>
+                    <td class="nowrap">{{ formatWhen(child.finished_at) }}</td>
+                    <td>{{ summarise(child) }}</td>
+                    <td>
+                      @if (child.error_code) {
+                        <strong>{{ child.error_code }}</strong>
+                        @if (child.error_message) {
+                          <span> {{ child.error_message }}</span>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              }
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

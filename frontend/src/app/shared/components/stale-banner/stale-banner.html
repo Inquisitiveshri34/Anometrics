@@ -1,0 +1,7 @@
+@let current = status();
+@if (current?.data_stale) {
+  <div class="banner" role="status" data-testid="stale-banner">
+    <span>{{ current?.message }}</span>
+    <a routerLink="/jobs">See the job runs</a>
+  </div>
+}
