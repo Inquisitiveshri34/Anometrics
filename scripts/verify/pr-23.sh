@@ -37,6 +37,8 @@ expect_contains "SPA fallback serves index.html" "$(curl -fsS http://localhost:1
 
 ! grep -q "credentials_json" .github/workflows/deploy.yml && pass "deploy uses Workload Identity (no JSON key)" || fail "credentials_json found"
 grep -q "workload_identity_provider" .github/workflows/deploy.yml && pass "WIF configured" || fail "WIF missing"
+grep -q "needs.check-config.outputs.configured == 'true'" .github/workflows/deploy.yml && grep -q "::notice" .github/workflows/deploy.yml \
+  && pass "deploy skips with a notice until the GCP variables are set" || fail "deploy.yml has no config guard"
 bash -n deploy/scripts/bootstrap-gcp.sh && bash -n deploy/scripts/scheduler.sh && pass "deploy scripts parse" || fail "deploy script syntax"
 grep -qiE "OD1.*(closed|decided|accepted)" docs/planning/decision-log.md && grep -qiE "OD4.*(closed|decided|accepted)" docs/planning/decision-log.md \
   && pass "OD1 and OD4 recorded" || fail "close OD1 and OD4"

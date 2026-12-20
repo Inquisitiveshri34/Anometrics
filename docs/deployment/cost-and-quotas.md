@@ -42,3 +42,20 @@ Create a billing budget with email alerts **before the first deploy** (see [depl
 ## Google Ads operation budget
 
 The pipeline reads the Google Ads **test account** only (read-only, `SearchStream`), once a day plus manual runs. See [google-ads-integration](../data/google-ads-integration.md) for the quota handling; a quota error stops only that account for the day (PR-21).
+
+## What costs money, and the idle estimate
+
+| Item | Costs money? | Idle monthly estimate |
+| --- | --- | --- |
+| Cloud Run services (min 0) | Only past the free tier; nothing while idle | $0 |
+| Cloud Run jobs (daily pipeline, migrate on deploy) | Only past the free tier | $0 (about 54,000 of 240,000 free vCPU-seconds at the 30-minute maximum) |
+| Cloud Scheduler | One job; small free allowance (not re-checked on the pricing page) | $0 to cents |
+| Artifact Registry | Storage per GB beyond a small free amount (not re-checked) | Cents; each deploy adds two images, so delete old tags |
+| Secret Manager | Per secret version and per access (not re-checked) | Cents (9 secrets) |
+| Database, Neon free plan (OD1) | No | $0, until the 100 CU-hours limit is passed |
+| Database, if moved to Cloud SQL `db-f1-micro` | Yes, always on | about $8 plus storage |
+| Network egress, logging | Small at this size | Cents |
+
+**Expected idle total: about $0 and at most a few cents to about a dollar a month** on the free database. The Scheduler, Artifact Registry and Secret Manager figures come from general knowledge of their free allowances, not from a page checked on 2026-12-20; confirm them in the billing report after the first week. Only the Cloud Run, Cloud SQL and Neon numbers above were read from the pages.
+
+**Settings that keep it near zero:** `minScale: 0` on both services (never set 1 unless cold starts matter), `maxScale: 2`, a single daily job with `taskCount: 1`, `maxRetries: 1` and a 30-minute timeout, request-based CPU billing (the default), the Neon free plan with compute that sleeps after 5 minutes, deleting old images in Artifact Registry, and the billing budget alert set up before the first deploy.

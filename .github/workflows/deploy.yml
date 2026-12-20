@@ -28,9 +28,37 @@ env:
   SUBST_VARS: '${PROJECT_ID} ${REGION} ${IMAGE} ${WEB_URL} ${API_URL} ${MAIL_HOST} ${MAIL_PORT} ${MAIL_FROM} ${MAIL_USE_TLS}'
 
 jobs:
+  check-config:
+    # Skips the deploy cleanly (with a notice) until the cloud setup has been done, so merging
+    # to main before the GCP variables exist does not turn main red.
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_DEPLOYER_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+        run: |
+          missing=""
+          for name in GCP_PROJECT_ID GCP_REGION GCP_WORKLOAD_IDENTITY_PROVIDER GCP_DEPLOYER_SERVICE_ACCOUNT; do
+            [ -n "${!name}" ] || missing="${missing} ${name}"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice title=Deploy skipped::Repository variables not set:${missing}. Do the cloud setup (deploy/README.md), then re-run this workflow."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
   deploy:
-    # A manual run always goes; an automatic one only when CI passed.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    needs: check-config
+    # A manual run always goes; an automatic one only when CI passed. Both need the cloud setup.
+    if: >-
+      needs.check-config.outputs.configured == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

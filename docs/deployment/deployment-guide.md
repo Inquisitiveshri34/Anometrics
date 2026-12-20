@@ -16,7 +16,7 @@ Anometrics runs on Google Cloud Run: `anometrics-api` and `anometrics-web` servi
 
 ## Routine deploys
 
-Merge to `main`. A failed migration stops the workflow before any service changes. Nothing is deployed when CI fails.
+Merge to `main`. Until the four `GCP_*` repository variables are set, the *Deploy* workflow skips itself with a notice (CI still runs). A failed migration stops the workflow before any service changes. Nothing is deployed when CI fails.
 
 ## Admin-triggered runs in the cloud
 
