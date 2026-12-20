@@ -177,6 +177,38 @@ def set_e2e_recipients(engine: Engine) -> None:
             )
 
 
+# The E2E fixture replays `synthetic_mini_e2e` (synthetic_mini plus 8 extra planted critical anomalies): at the
+# real default threshold the plain demo data has only 5 open critical alerts, fewer than a suite run with
+# `--repeat-each=3` consumes. The normal demo seed keeps synthetic_mini and the real defaults.
+
+# Open critical alerts the E2E suite needs on one seed for `--repeat-each=3`.
+# How it was worked out: one full pass of the suite on a fresh seed moved 2 critical alerts out of
+# "open" (E2E-04 and E2E-12 each acknowledge one). Three repeats consume 3 x 2 = 6, and the last test
+# still needs one open alert to click, so 6 + 1 = 7. If you add a spec that changes a critical alert,
+# raise E2E_CRITICAL_ALERTS_PER_RUN.
+E2E_CRITICAL_ALERTS_PER_RUN = 2
+E2E_REPEATS = 3
+E2E_MIN_OPEN_CRITICAL = E2E_CRITICAL_ALERTS_PER_RUN * E2E_REPEATS + 1
+
+
+def check_e2e_critical_alerts(engine: Engine) -> int:
+    """Fail loudly when the fixture has too few open critical alerts for the suite."""
+    with engine.connect() as conn:
+        open_critical = int(
+            conn.execute(
+                text("SELECT count(*) FROM alerts WHERE severity = 'critical' AND status = 'open'")
+            ).scalar_one()
+        )
+    if open_critical < E2E_MIN_OPEN_CRITICAL:
+        raise AnometricsError(
+            f"E2E fixture has {open_critical} open critical alerts; the suite needs at least "
+            f"{E2E_MIN_OPEN_CRITICAL} ({E2E_CRITICAL_ALERTS_PER_RUN} used per run x {E2E_REPEATS} "
+            "repeats + 1 left open)",
+            "E2E_FIXTURE_TOO_SMALL",
+        )
+    return open_critical
+
+
 def seed_e2e_fixture(engine: Engine, password: str) -> None:
     """Create the E2E users and their account links. Safe to run again."""
     seed_e2e_users(engine, password)
@@ -201,10 +233,13 @@ def seed_e2e(
         link_e2e_users(engine)
         set_e2e_recipients(engine)
 
-    return seed_demo(
+    summary = seed_demo(
         manifest_path,
         engine,
         until=until,
         on_day=on_day,
         after_first_day=after_first_day,
     )
+    if until is None:  # a shortened replay (tests) is not the suite's data
+        check_e2e_critical_alerts(engine)
+    return summary
