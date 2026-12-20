@@ -251,4 +251,4 @@ echo "All PR-22 checks passed."
 
 ## 8. PR description (paste)
 
-> **PR-22 — Operations.** Jobs page, stale-data banner and `/status`, job runs API, backfill with ordered re-scoring and dry run, admin-only job triggers, detect lock message. Linked: AN-085, AN-086; closes AC-25.1, AC-25.2, AC-26.1, AC-26.2. Tested: `bash scripts/verify/pr-22.sh` all PASS. Locked test changes: none.
+> **PR-22 — Operations.** Jobs page, stale-data banner and `/status`, job runs API, backfill with ordered re-scoring and dry run, admin-only job triggers, detect lock message. Linked: AN-085, AN-086; closes AC-25.1, AC-25.2, AC-26.1, AC-26.2. Tested: `bash scripts/verify/pr-22.sh` all PASS. Locked test changes: none. Closes #14.
