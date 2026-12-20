@@ -20,6 +20,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "pyjwt>=2.15.1",
     "jinja2>=3.1.6",
+    "google-ads==35.2.0",
 ]
 
 [project.scripts]
@@ -126,3 +127,7 @@ forbidden_modules = [
     "anometrics.services",
     "anometrics.sources",
 ]
+
+[[tool.mypy.overrides]]
+module = ["google.ads.*"]
+ignore_missing_imports = true
