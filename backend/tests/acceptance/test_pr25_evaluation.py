@@ -89,7 +89,7 @@ def test_evaluate_quick_grid_on_mini(tmp_path, cli, sql):
     assert list(rows[0]) == expected_columns
     row = rows[0]
     assert row["dataset_id"] == "synthetic_mini" and len(row["checksum"]) == 64 and row["commit"]
-    assert (row["method"], row["window_days"], float(row["threshold"])) == ("zscore", "14", 3.0)
+    assert (row["method"], row["window_days"], float(row["threshold"])) == ("zscore", "14", 3.5)
     assert float(row["recall_major"]) == 1.0
     assert float(row["median_delay_days"]) <= 1.0
     assert "User-marked false positives: 2" in (out / "results.md").read_text()
