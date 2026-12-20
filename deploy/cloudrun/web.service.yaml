@@ -1,0 +1,29 @@
+# Cloud Run service `anometrics-web`: nginx serving the Angular build and proxying /api/ to the API
+# service, so the browser stays on one origin. Rendered by the deploy workflow; ${API_URL} is the
+# URL of the `anometrics-api` service.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: anometrics-web
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "2"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      containers:
+        - image: ${IMAGE}
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              memory: 256Mi
+              cpu: "1"
+          env:
+            - name: API_UPSTREAM
+              value: ${API_URL}

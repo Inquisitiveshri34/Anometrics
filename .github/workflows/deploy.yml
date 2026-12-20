@@ -1,0 +1,105 @@
+name: Deploy
+
+# Runs after CI succeeds on main, or by hand. Authenticates to Google Cloud with Workload Identity
+# Federation (a short-lived token for this repository only); there is no service-account key.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION }}
+  AR_REPO: anometrics
+  MAIL_HOST: ${{ vars.MAIL_HOST }}
+  MAIL_PORT: ${{ vars.MAIL_PORT }}
+  MAIL_FROM: ${{ vars.MAIL_FROM }}
+  MAIL_USE_TLS: ${{ vars.MAIL_USE_TLS }}
+  SUBST_VARS: '${PROJECT_ID} ${REGION} ${IMAGE} ${WEB_URL} ${API_URL} ${MAIL_HOST} ${MAIL_PORT} ${MAIL_FROM} ${MAIL_USE_TLS}'
+
+jobs:
+  deploy:
+    # A manual run always goes; an automatic one only when CI passed.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Work out the image tag and the service URLs
+        run: |
+          sha="$(git rev-parse HEAD)"
+          echo "SHA=${sha}" >> "$GITHUB_ENV"
+          echo "REGISTRY=${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}" >> "$GITHUB_ENV"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Service URLs (Cloud Run URLs are SERVICE-PROJECTNUMBER.REGION.run.app)
+        run: |
+          number="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+          echo "API_URL=https://anometrics-api-${number}.${REGION}.run.app" >> "$GITHUB_ENV"
+          echo "WEB_URL=https://anometrics-web-${number}.${REGION}.run.app" >> "$GITHUB_ENV"
+
+      - name: Build and push the images
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build --target runtime -t "${REGISTRY}/api:${SHA}" backend
+          docker build --target runtime -t "${REGISTRY}/web:${SHA}" -f frontend/Dockerfile .
+          docker push "${REGISTRY}/api:${SHA}"
+          docker push "${REGISTRY}/web:${SHA}"
+
+      - name: Run the migrations and wait (before any new code serves traffic)
+        run: |
+          export IMAGE="${REGISTRY}/api:${SHA}"
+          envsubst "$SUBST_VARS" < deploy/cloudrun/migrate.job.yaml > "$RUNNER_TEMP/migrate.yaml"
+          gcloud run jobs replace "$RUNNER_TEMP/migrate.yaml" --region "$REGION"
+          gcloud run jobs execute anometrics-migrate --region "$REGION" --wait
+
+      - name: Deploy the API
+        run: |
+          export IMAGE="${REGISTRY}/api:${SHA}"
+          envsubst "$SUBST_VARS" < deploy/cloudrun/api.service.yaml > "$RUNNER_TEMP/api.yaml"
+          gcloud run services replace "$RUNNER_TEMP/api.yaml" --region "$REGION"
+          gcloud run services add-iam-policy-binding anometrics-api --region "$REGION" \
+            --member allUsers --role roles/run.invoker >/dev/null
+
+      - name: Deploy the web
+        run: |
+          export IMAGE="${REGISTRY}/web:${SHA}"
+          envsubst "$SUBST_VARS" < deploy/cloudrun/web.service.yaml > "$RUNNER_TEMP/web.yaml"
+          gcloud run services replace "$RUNNER_TEMP/web.yaml" --region "$REGION"
+          gcloud run services add-iam-policy-binding anometrics-web --region "$REGION" \
+            --member allUsers --role roles/run.invoker >/dev/null
+
+      - name: Point the pipeline job at the new image
+        run: |
+          export IMAGE="${REGISTRY}/api:${SHA}"
+          envsubst "$SUBST_VARS" < deploy/cloudrun/pipeline.job.yaml > "$RUNNER_TEMP/pipeline.yaml"
+          gcloud run jobs replace "$RUNNER_TEMP/pipeline.yaml" --region "$REGION"
+
+      - name: Smoke test
+        run: |
+          for url in "${API_URL}/api/v1/ready" "${WEB_URL}/api/v1/ready"; do
+            for attempt in 1 2 3 4 5 6; do
+              curl -fsS "$url" && echo && break
+              [ "$attempt" = 6 ] && { echo "not ready: $url" >&2; exit 1; }
+              sleep 10
+            done
+          done

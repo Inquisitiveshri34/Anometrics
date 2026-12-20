@@ -1,0 +1,78 @@
+# Cloud Run service `anometrics-api`. Rendered by the deploy workflow: envsubst replaces
+# ${PROJECT_ID}, ${REGION}, ${IMAGE} (the image tagged with the commit SHA), ${WEB_URL} and the
+# MAIL_* values (GitHub repository variables, not secrets).
+# Secret values never appear here; they are read from Secret Manager at start.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: anometrics-api
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "2"
+    spec:
+      serviceAccountName: sa-api@${PROJECT_ID}.iam.gserviceaccount.com
+      containerConcurrency: 40
+      timeoutSeconds: 60
+      containers:
+        - image: ${IMAGE}
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "1"
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+            periodSeconds: 3
+            failureThreshold: 20
+          env:
+            - name: ANOMETRICS_ENV
+              value: cloud
+            - name: LOG_LEVEL
+              value: INFO
+            - name: APP_BASE_URL
+              value: ${WEB_URL}
+            - name: GCP_PROJECT
+              value: ${PROJECT_ID}
+            - name: GCP_REGION
+              value: ${REGION}
+            - name: CLOUD_RUN_PIPELINE_JOB
+              value: anometrics-pipeline
+            - name: DISPLAY_TIME_ZONE
+              value: Asia/Kolkata
+            - name: MAIL_BACKEND
+              value: smtp
+            - name: MAIL_HOST
+              value: ${MAIL_HOST}
+            - name: MAIL_PORT
+              value: "${MAIL_PORT}"
+            - name: MAIL_FROM
+              value: ${MAIL_FROM}
+            - name: MAIL_USE_TLS
+              value: "${MAIL_USE_TLS}"
+            - name: JWT_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: JWT_SIGNING_KEY
+                  key: latest
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: DATABASE_URL
+                  key: latest
+            - name: MAIL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: MAIL_USERNAME
+                  key: latest
+            - name: MAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: MAIL_PASSWORD
+                  key: latest

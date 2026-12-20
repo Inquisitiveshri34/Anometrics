@@ -117,6 +117,31 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  dockerfile-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: backend/Dockerfile
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: frontend/Dockerfile
+
+  production-images:
+    # Build only (no push): proves both production images still build on every PR.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target runtime -t anometrics-api:ci backend
+      - run: docker build --target runtime -t anometrics-web:ci -f frontend/Dockerfile .
+
   compose-build:
     runs-on: ubuntu-latest
     defaults:

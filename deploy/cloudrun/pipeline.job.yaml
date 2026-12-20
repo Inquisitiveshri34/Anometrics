@@ -1,0 +1,84 @@
+# Cloud Run job `anometrics-pipeline`: the daily ingest -> detect -> notify run. Same image as the
+# API; only the command differs. Cloud Scheduler starts it (deploy/scripts/scheduler.sh), and the
+# admin endpoints start it with other arguments (CloudRunJobRunner).
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: anometrics-pipeline
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: sa-pipeline@${PROJECT_ID}.iam.gserviceaccount.com
+          maxRetries: 1
+          timeoutSeconds: 1800
+          containers:
+            - image: ${IMAGE}
+              command: ["anometrics"]
+              args: ["pipeline", "--source", "all"]
+              resources:
+                limits:
+                  memory: 512Mi
+                  cpu: "1"
+              env:
+                - name: ANOMETRICS_ENV
+                  value: cloud
+                - name: LOG_LEVEL
+                  value: INFO
+                - name: APP_BASE_URL
+                  value: ${WEB_URL}
+                - name: MAIL_BACKEND
+                  value: smtp
+                - name: MAIL_HOST
+                  value: ${MAIL_HOST}
+                - name: MAIL_PORT
+                  value: "${MAIL_PORT}"
+                - name: MAIL_FROM
+                  value: ${MAIL_FROM}
+                - name: MAIL_USE_TLS
+                  value: "${MAIL_USE_TLS}"
+                - name: JWT_SIGNING_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: JWT_SIGNING_KEY
+                      key: latest
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: DATABASE_URL
+                      key: latest
+                - name: MAIL_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: MAIL_USERNAME
+                      key: latest
+                - name: MAIL_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: MAIL_PASSWORD
+                      key: latest
+                - name: GOOGLE_ADS_CLIENT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: GOOGLE_ADS_CLIENT_ID
+                      key: latest
+                - name: GOOGLE_ADS_CLIENT_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: GOOGLE_ADS_CLIENT_SECRET
+                      key: latest
+                - name: GOOGLE_ADS_REFRESH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: GOOGLE_ADS_REFRESH_TOKEN
+                      key: latest
+                - name: GOOGLE_ADS_LOGIN_CUSTOMER_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: GOOGLE_ADS_LOGIN_CUSTOMER_ID
+                      key: latest
