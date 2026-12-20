@@ -47,6 +47,26 @@ def targets_for(
     return Targets(metric_targets=tuple(ordered), zero_conversion_dates=(yesterday,))
 
 
+def _still_zero_conversion(
+    metric: Metric,
+    day: date,
+    series: Sequence[DayRow],
+    settings: DetectionSettings,
+    activity: CampaignActivity,
+    flagged: AbstractSet[tuple[Metric, date]],
+) -> bool:
+    """True when the flag on this conversions day is the zero-conversion rule and still holds.
+
+    The ordinary conversions z-score pass only judges ordinary anomalies: with a wide spread (weekly
+    swings, small counts) a true zero can score below the threshold, and that must not undo the
+    zero-conversion finding.
+    """
+    return (
+        metric is Metric.CONVERSIONS
+        and zero_conversion_anomaly(series, day, settings, activity, flagged) is not None
+    )
+
+
 def score_campaign(
     series: Sequence[DayRow],
     *,
@@ -100,7 +120,9 @@ def score_campaign(
                     severity=severity_for(metric, score.direction, score.z, score.ratio),
                 )
             )
-        elif (metric, day) in flagged:
+        elif (metric, day) in flagged and not _still_zero_conversion(
+            metric, day, series, settings, activity, flagged
+        ):
             result.retractions.append((metric, day))
 
     for day in targets.zero_conversion_dates:
