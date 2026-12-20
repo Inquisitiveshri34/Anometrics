@@ -20,7 +20,7 @@ def delete_daily_metrics(session: Session, before: date) -> int:
 
 
 def delete_alerts(session: Session, before: date) -> tuple[int, int]:
-    """Old alerts (events and notifications cascade) and the anomalies that belonged to them.
+    """Old alerts (events and notifications cascade) and old anomalies, with or without an alert.
 
     Returns (alerts, anomalies). Anomalies are removed first: their `alert_id` would otherwise be
     set to NULL and leave them behind.
@@ -31,14 +31,20 @@ def delete_alerts(session: Session, before: date) -> tuple[int, int]:
         {"d": before},
     )
     alerts = _count(session, "DELETE FROM alerts WHERE metric_date < :d", {"d": before})
+    # Anomalies that never had an alert (or lost it) follow the same 730-day window.
+    anomalies += _count(
+        session,
+        "DELETE FROM anomalies WHERE alert_id IS NULL AND metric_date < :d",
+        {"d": before},
+    )
     return alerts, anomalies
 
 
-def delete_job_runs(session: Session, before: datetime, keep: uuid.UUID) -> int:
-    """Old runs (their children cascade); `keep` is the running retention run itself."""
+def delete_job_runs(session: Session, before: datetime, keep: uuid.UUID | None) -> int:
+    """Old runs (their children cascade); `keep` is the running retention run itself, if any."""
     return _count(
         session,
-        "DELETE FROM job_runs WHERE started_at < :t AND id <> :keep",
+        "DELETE FROM job_runs WHERE started_at < :t AND id IS DISTINCT FROM :keep",
         {"t": before, "keep": keep},
     )
 

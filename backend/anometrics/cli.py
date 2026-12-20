@@ -379,6 +379,9 @@ def retention_run(
     as_of: Annotated[
         str | None, typer.Option("--as-of", help="Reference day (YYYY-MM-DD; default: today).")
     ] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Count what would be deleted, then roll back.")
+    ] = False,
 ) -> None:
     """Delete data older than its retention window, relative to --as-of."""
     from anometrics.db.session import get_engine
@@ -386,13 +389,17 @@ def retention_run(
 
     as_of_date = _parse_date("--as-of", as_of) or datetime.now(UTC).date()
     try:
-        result = run_retention(as_of_date, get_engine())
+        result = run_retention(as_of_date, get_engine(), dry_run=dry_run)
     except AnometricsError as exc:
         typer.echo(f"{exc.code}: {exc.message}", err=True)
         raise typer.Exit(code=1) from exc
+    if dry_run:
+        typer.echo("DRY RUN — nothing was deleted")
+    verb = "would be deleted" if dry_run else "deleted"
     for table, count in result.deleted.items():
-        typer.echo(f"{table:<16}{count:>8} deleted")
-    typer.echo(f"run {result.run_id}: {result.status}")
+        typer.echo(f"{table:<16}{count:>8} {verb}")
+    if result.run_id is not None:
+        typer.echo(f"run {result.run_id}: {result.status}")
 
 
 @demo_app.command("seed")

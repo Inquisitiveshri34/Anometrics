@@ -23,13 +23,25 @@ At most 400 days; add `--notify` only when people should be emailed about the al
 
 ## Retention
 
-Retention runs by itself on every Sunday's pipeline run (a `retention` child run on the Jobs page). To run it by hand, or for a past reference day:
+Retention runs by itself on every Sunday's pipeline run (a `retention` child run on the Jobs page). By hand, or for a past reference day:
 
 ```bash
+anometrics retention run --dry-run [--as-of 2027-06-01]   # count what would go; nothing is deleted
 anometrics retention run [--as-of 2027-06-01]
 ```
 
-It deletes daily metrics older than 400 days, alerts (with their events, notifications and anomalies) older than 730 days, job runs older than 90 days, login attempts older than 30 days and refresh tokens that expired more than 30 days ago. The counts are in the run's `details`.
+Rules (age is the only test, counted back from `--as-of`, default today UTC):
+
+| Table | Deleted when |
+| --- | --- |
+| `daily_metrics` | older than 400 days |
+| `alerts` | older than 730 days, even if still open; their events, notifications and attached anomalies go too |
+| `anomalies` without an alert | older than 730 days |
+| `job_runs` | started more than 90 days ago (child runs too) |
+| `login_attempts` | older than 30 days |
+| `refresh_tokens` | expired more than 30 days ago |
+
+Never deleted: users, accounts, campaigns, settings and their history, mutes, and everything inside the windows. A dry run prints the counts per table, rolls back, and records no run. A real run is one transaction and records a `retention` run with the counts in `details`.
 
 ## Rotate a secret
 
