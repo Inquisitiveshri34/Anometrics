@@ -46,10 +46,10 @@
 | D21 | SearchStream for daily metric reports | Integration | Accepted |
 | D22 | Synthetic, manifest-described data as the primary evaluation set | Evaluation | Accepted |
 | D23 | Email goes only to the addresses in `email_recipients`; linked users get in-app notifications only | Alerts | Accepted |
-| OD1 | Database hosting | Deployment | **Open** — decide by M7 |
+| OD1 | Database hosting | Deployment | **Closed** — external managed PostgreSQL on a free tier (Neon), TLS required (PR-23), see [OD1](#od1--database-hosting-decide-by-m7) |
 | OD2 | Email provider | Alerts | **Closed** — plain SMTP, provider chosen by configuration (PR-20), see [OD2](#od2--email-provider-decide-by-m5) |
 | OD3 | Chart library | Frontend | **Closed** — Chart.js 4 (PR-15), see [OD3](#od3--chart-library-decide-by-m4) |
-| OD4 | Frontend hosting | Deployment | **Open** — decide by M7 |
+| OD4 | Frontend hosting | Deployment | **Closed** — nginx container on Cloud Run (PR-23), see [OD4](#od4--frontend-hosting-decide-by-m7) |
 | OD5 | Public dataset for second evaluation set | Evaluation | **Open** — decide by M2 |
 | OD6 | Severity of conversion-ratio metrics (cpa, cvr) at low conversion counts | Detection | **Open** — decide in PR-25 (M8) |
 | OD7 | Synthetic `conversion_value` has no lag snapshots (only `conv_revealed_d0..d3` for conversions), so value and conversions disagree on recent days; decide whether the generator should lag value too (related, not open: the `d2`/`d3` effect on stored conversions is recorded under D5) | Evaluation | **Open** — note only, not scheduled |
@@ -183,6 +183,18 @@
 
 **Decide using:** current pricing pages checked at the time, connection limits, TLS support, backup options. Record the numbers used.
 
+**Decision (PR-23, checked 2026-12-20): OD1 closed — an external managed PostgreSQL on a free tier (Neon), connected over TLS (`sslmode=require` in `DATABASE_URL`). Cloud SQL stays the documented upgrade path.**
+
+| Criterion | Neon free plan (chosen) | Cloud SQL, `db-f1-micro` |
+| --- | --- | --- |
+| Cost at demo size | $0/month; 100 CU-hours per project per month, scales to zero after 5 minutes idle | $0.0105/hour while running, about $7.7/month for 730 hours (US-region price), plus storage at $0.000232877 per GiB-hour (about $0.17 per GiB-month); the instance is not on a free tier |
+| Scale to zero | Yes (first request after idle waits for compute to wake) | No (always on while the activation policy is ALWAYS) |
+| TLS | Yes | Yes |
+| Latency from Cloud Run | Internet round trip; fine for a daily job and a small dashboard | Same region, lower |
+| Risk | Free-tier limits can change (R15) | Cost, not limits |
+
+Numbers and sources are in [cost-and-quotas](../deployment/cost-and-quotas.md). The code only needs a PostgreSQL 16+ URL, so moving to Cloud SQL later is a change of `DATABASE_URL` (and a connector or private IP), not of code. The role split is the same on any host: a migrator role with DDL rights (secret `DATABASE_URL_MIGRATOR`, used only by the migrate job) and an app role that reads and writes rows (secret `DATABASE_URL`).
+
 ### OD2 — Email provider (decide by M5)
 Options: a transactional email API (free tier), or SMTP from an existing mailbox with an app password. **Criteria:** deliverability, free quota vs demo volume, API simplicity, no domain verification blockers. Locally, mailpit is used regardless.
 
@@ -217,6 +229,17 @@ Options: ECharts (via an Angular wrapper), Chart.js (via a wrapper), D3 (hand-bu
 
 ### OD4 — Frontend hosting (decide by M7)
 Options: nginx container on Cloud Run (same platform, CSP headers under control) or a static hosting service (CDN, simpler). **Criteria:** cost, custom headers support, same-origin API routing.
+
+**Decision (PR-23): OD4 closed — nginx container on Cloud Run (`anometrics-web`).**
+
+| Criterion | nginx on Cloud Run (chosen) | Static hosting / CDN |
+| --- | --- | --- |
+| Cost | Scale to zero, inside the Cloud Run free tier at demo traffic | Usually free, but a second vendor |
+| Custom headers | Full control: CSP, HSTS, `nosniff`, `Referrer-Policy` in `deploy/nginx.conf` | Depends on the host; often limited |
+| Same-origin API routing | `location /api/` proxies to the API service, so cookies and CORS stay simple | Needs rewrite rules or a second origin (CORS, cross-site cookie) |
+| Moving parts | One more image to build, same pipeline as the API | None |
+
+**Consequence:** a cold start of the web service adds a short delay on the first page view after idle; set `minScale` to 1 if that matters (cost in the cost document).
 
 ### OD5 — Public dataset (decide by M2)
 Run spike AN-032 against criteria C1–C7 in [data-sources §4.1](../data/data-sources.md#41-selection-criteria). If none qualifies, record "synthetic only" and its limitation.

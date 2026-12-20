@@ -46,7 +46,8 @@ services:
 
   web:
     build:
-      context: ./frontend
+      context: .
+      dockerfile: frontend/Dockerfile
       target: dev
     volumes:
       - ./frontend:/app

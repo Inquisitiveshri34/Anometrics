@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Fixed key for `local` and `ci` only; `ANOMETRICS_ENV=cloud` refuses to start without a real one.
 DEV_JWT_SIGNING_KEY = "dev-only-not-secret-dev-only-not-secret"
+MIN_CLOUD_SIGNING_KEY_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -48,13 +49,31 @@ class Settings(BaseSettings):
         default=2.0, validation_alias="ANOMETRICS_BACKOFF_BASE_SECONDS"
     )
 
+    # Cloud Run job started by the admin endpoints when ANOMETRICS_ENV=cloud (PR-23).
+    gcp_project: str = ""
+    gcp_region: str = "asia-south1"
+    cloud_run_pipeline_job: str = "anometrics-pipeline"
+
     @model_validator(mode="after")
-    def _check_signing_key(self) -> Settings:
-        if not self.jwt_signing_key:
-            if self.anometrics_env == "cloud":
-                raise ValueError("JWT_SIGNING_KEY is required when ANOMETRICS_ENV=cloud")
+    def _check_cloud_settings(self) -> Settings:
+        if self.anometrics_env == "cloud":
+            if len(self.jwt_signing_key) < MIN_CLOUD_SIGNING_KEY_LENGTH:
+                raise ValueError(
+                    f"JWT_SIGNING_KEY must be set to at least {MIN_CLOUD_SIGNING_KEY_LENGTH} "
+                    "characters when ANOMETRICS_ENV=cloud"
+                )
+        elif not self.jwt_signing_key:
             self.jwt_signing_key = DEV_JWT_SIGNING_KEY
         return self
+
+    def require_explicit_database_url(self) -> None:
+        """In the cloud the database must be named, never the localhost default.
+
+        Checked when the engine is first built (not when settings load) so that settings can be
+        read by code that never touches the database.
+        """
+        if self.anometrics_env == "cloud" and "database_url" not in self.model_fields_set:
+            raise ValueError("DATABASE_URL must be set explicitly when ANOMETRICS_ENV=cloud")
 
     @property
     def cookie_secure(self) -> bool:

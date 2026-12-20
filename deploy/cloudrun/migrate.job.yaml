@@ -1,0 +1,41 @@
+# Cloud Run job `anometrics-migrate`: applies Alembic migrations before new code serves traffic.
+# It connects with the migrator database role (DDL rights), kept in its own secret; the API and
+# pipeline use a role that can only read and write rows. Run by the deploy workflow and waited for.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: anometrics-migrate
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+spec:
+  template:
+    spec:
+      taskCount: 1
+      template:
+        spec:
+          serviceAccountName: sa-migrate@${PROJECT_ID}.iam.gserviceaccount.com
+          maxRetries: 0
+          timeoutSeconds: 600
+          containers:
+            - image: ${IMAGE}
+              command: ["anometrics"]
+              args: ["db", "upgrade"]
+              resources:
+                limits:
+                  memory: 512Mi
+                  cpu: "1"
+              env:
+                - name: ANOMETRICS_ENV
+                  value: cloud
+                - name: LOG_LEVEL
+                  value: INFO
+                - name: JWT_SIGNING_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: JWT_SIGNING_KEY
+                      key: latest
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: DATABASE_URL_MIGRATOR
+                      key: latest

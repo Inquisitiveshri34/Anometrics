@@ -15,7 +15,13 @@ pytestmark = pytest.mark.integration
 
 PASSWORD = "correct-horse-battery"
 CSRF = {"X-Requested-With": "anometrics"}
-PUBLIC = {"/api/v1/health", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"}
+PUBLIC = {
+    "/api/v1/health",
+    "/api/v1/ready",
+    "/api/v1/auth/login",
+    "/api/v1/auth/refresh",
+    "/api/v1/auth/logout",
+}
 
 
 @pytest.fixture

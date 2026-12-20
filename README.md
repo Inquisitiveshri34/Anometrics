@@ -30,6 +30,23 @@ Then open <http://localhost:4200> and sign in as `sana@example.com` (sees both d
 
 ![An alert detail: headline, what to check, the unusual metrics and the trend chart (synthetic data)](docs/assets/mvp-alert-detail.png)
 
+## Live demo
+
+_Placeholder: the URL is added after the first cloud deploy._
+
+## Architecture
+
+```
+Cloud Scheduler (06:30 IST) ──▶ Cloud Run job: anometrics pipeline (ingest → detect → notify)
+                                       │
+Browser ──▶ Cloud Run: web (nginx, SPA, security headers) ──/api/──▶ Cloud Run: API (FastAPI)
+                                       │                                  │
+                                       └──────────────▶ PostgreSQL (managed, TLS) ◀┘
+GitHub Actions ──(Workload Identity, no key)──▶ build · migrate job · deploy services · update job
+```
+
+Details: [`deploy/README.md`](deploy/README.md) and [`docs/deployment/`](docs/deployment/deployment-guide.md).
+
 ## Planned stack
 
 Angular · TypeScript · FastAPI (Python) · PostgreSQL · Docker · GitHub Actions · Google Cloud Run · Google Ads API
