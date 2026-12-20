@@ -340,3 +340,100 @@ def test_pipeline_all_still_runs_the_dataset_when_google_ads_is_skipped(
 def test_pipeline_google_ads_alone_still_reports_missing_credentials(no_google_ads, cli):
     result = cli("pipeline", "--source", "google_ads", expect_exit=1)
     assert "AUTH_FAILED" in result.output
+
+
+# -- the real client configuration (built, never used: no network) ------------------------------
+
+
+@pytest.fixture
+def no_token_refresh(monkeypatch):
+    """The library refreshes the OAuth access token while building the client: stub that call."""
+    from google.ads.googleads import oauth2
+
+    monkeypatch.setattr(oauth2.InstalledAppCredentials, "refresh", lambda self, request: None)
+
+
+def _credentials(monkeypatch, **extra):
+    for key, value in {
+        "GOOGLE_ADS_CLIENT_ID": "client-id-abc.apps.googleusercontent.com",
+        "GOOGLE_ADS_CLIENT_SECRET": "client-secret-value-456",
+        "GOOGLE_ADS_REFRESH_TOKEN": "refresh-token-value-789",
+        **extra,
+    }.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("ANOMETRICS_GOOGLE_ADS_FAKE", raising=False)
+    monkeypatch.chdir(Path(__file__).parent)  # no .env
+    reset_app_caches()
+
+
+def test_revoked_refresh_token_is_auth_failed_and_not_printed(monkeypatch, capsys):
+    from google.ads.googleads import oauth2
+
+    from anometrics.core.config import get_settings
+    from anometrics.sources.google_ads import build_client
+
+    def revoked(self, request):
+        raise RefreshError("invalid_grant: Token has been expired or revoked.")
+
+    monkeypatch.setattr(oauth2.InstalledAppCredentials, "refresh", revoked)
+    _credentials(monkeypatch)
+    with pytest.raises(AnometricsError) as caught:
+        build_client(get_settings())
+    assert caught.value.code == "AUTH_FAILED"
+    shown = str(caught.value) + capsys.readouterr().out
+    assert "refresh-token-value-789" not in shown and "client-secret-value-456" not in shown
+    reset_app_caches()
+
+
+def test_real_client_is_configured_from_settings_without_a_developer_token(
+    monkeypatch, capsys, no_token_refresh
+):
+    from anometrics.core.config import get_settings
+    from anometrics.sources.google_ads import build_client
+
+    secrets = {
+        "GOOGLE_ADS_CLIENT_ID": "client-id-abc.apps.googleusercontent.com",
+        "GOOGLE_ADS_CLIENT_SECRET": "client-secret-value-456",
+        "GOOGLE_ADS_REFRESH_TOKEN": "refresh-token-value-789",
+        "GOOGLE_ADS_LOGIN_CUSTOMER_ID": "9876543210",
+        # an old setup may still export one: the adapter must not send it
+        "GOOGLE_ADS_DEVELOPER_TOKEN": "stale-developer-token-000",
+    }
+    for key, value in secrets.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("ANOMETRICS_GOOGLE_ADS_API_VERSION", "v26")
+    monkeypatch.delenv("ANOMETRICS_GOOGLE_ADS_FAKE", raising=False)
+    monkeypatch.chdir(Path(__file__).parent)  # no .env
+    reset_app_caches()
+
+    client = build_client(get_settings())
+
+    assert client.login_customer_id == "9876543210"
+    assert client.developer_token is None  # Google retired developer tokens on 2026-09-09
+    assert client.version == "v26"
+    assert client.credentials.refresh_token == "refresh-token-value-789"
+    assert client.credentials.client_id == "client-id-abc.apps.googleusercontent.com"
+    from google.ads.googleads.client import _augment_rest_metadata
+
+    headers = dict(_augment_rest_metadata(client, []))  # what every request would carry
+    assert "developer-token" not in headers
+    assert headers["login-customer-id"] == "9876543210"
+    output = capsys.readouterr()
+    for value in secrets.values():
+        assert value not in output.out + output.err
+    reset_app_caches()
+
+
+def test_real_client_without_credentials_fails_with_a_readable_error(monkeypatch, no_token_refresh):
+    from anometrics.core.config import get_settings
+    from anometrics.sources.google_ads import build_client
+
+    for key in ("GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.delenv("ANOMETRICS_GOOGLE_ADS_FAKE", raising=False)
+    monkeypatch.chdir(Path(__file__).parent)
+    reset_app_caches()
+    with pytest.raises(AnometricsError) as caught:
+        build_client(get_settings())
+    assert caught.value.code == "AUTH_FAILED"
+    reset_app_caches()

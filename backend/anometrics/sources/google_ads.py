@@ -13,6 +13,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, TypeVar
 
+from google.auth.exceptions import GoogleAuthError, RefreshError
+
 from anometrics.core.config import Settings
 from anometrics.core.errors import AnometricsError
 from anometrics.core.logging import get_logger
@@ -92,20 +94,30 @@ def _build_service(settings: Settings) -> Any:
             )
         return FakeGoogleAdsService.from_file(settings.google_ads_fake)
 
+    return build_client(settings).get_service("GoogleAdsService")
+
+
+def build_client(settings: Settings) -> Any:
+    """The real `GoogleAdsClient`, configured from the environment / `.env` only (no network)."""
     from google.ads.googleads.client import GoogleAdsClient
 
     _load_dotenv_credentials()
     os.environ.setdefault("GOOGLE_ADS_USE_PROTO_PLUS", "true")
     os.environ.pop("GOOGLE_ADS_DEVELOPER_TOKEN", None)  # the API ignores it now: never send one
     try:
-        client = GoogleAdsClient.load_from_env(version=settings.google_ads_api_version)
+        return GoogleAdsClient.load_from_env(version=settings.google_ads_api_version)
+    except RefreshError:  # the library refreshes the access token while building the client
+        raise AnometricsError(_MESSAGES["AUTH_FAILED"], "AUTH_FAILED") from None
+    except GoogleAuthError:  # e.g. Google's sign-in endpoint is unreachable
+        raise AnometricsError(
+            "Could not get a Google Ads access token (is Google reachable?).", "SOURCE_ERROR"
+        ) from None
     except ValueError as exc:  # missing credentials or an unknown API version
         raise AnometricsError(
             "Google Ads is not configured: set GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET and "
             "GOOGLE_ADS_REFRESH_TOKEN, and check ANOMETRICS_GOOGLE_ADS_API_VERSION.",
             "AUTH_FAILED",
         ) from exc
-    return client.get_service("GoogleAdsService")
 
 
 class GoogleAdsSource:
