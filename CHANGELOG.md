@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Job status page, stale-data banner, backfill with dry run, admin job triggers: `GET /status`, `GET /job-runs` and `/job-runs/{id}`, a Jobs page (last 30 runs, expandable per-account runs, error column), a banner on every page when the last update failed or nothing succeeded in 26 hours, `anometrics backfill --account --from --to [--dry-run] [--notify]` (ordered re-scoring, at most 400 days, a dry run saves nothing and sends nothing), admin-only `POST /admin/jobs/pipeline` and `/admin/jobs/backfill` (202, 409 `JOB_ALREADY_RUNNING`), and `detect` now says when another detect run holds the account lock; new setting `DISPLAY_TIME_ZONE` (default `Asia/Kolkata`)
 - Google Ads API source (read-only) with retries and offline fake: OAuth2 without a developer token, pinned API version `v26` (`google-ads` 35.2.0), `Search` for metadata and `SearchStream` with whole-query retry for daily metrics, exponential backoff with jitter, error classification (quota stops only that account, auth and access errors are named, an unsupported version stops the run), a scripted fake for offline tests, `accounts add --google-ads`, and `ingest` / `pipeline` with `--source google_ads`
 - Plain-language alert templates and email delivery: spec-exact headlines, "what to check" hints, details and subjects stored on every alert; text and HTML emails per recipient through SMTP (Mailpit locally) with 3 attempts, no duplicate sends, an "Update:" email when severity rises, and "Email not delivered" on the alert page when sending fails; OD2 closed (SMTP); the "Mute this campaign" link in emails opens the mute dialog on the campaign page; demo replays stamp alerts, anomalies and alert history with the simulated as-of day (#17)
 - Settings page and API with change history: per-account detection settings (method, window, threshold, history, look-back, lag, minimum volumes, zero-conversion rule) and alert channels, validated on the server and in the form, one history row per changed field; the in-app channel switch is respected by notifications
@@ -15,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Money in API responses no longer carries floating-point noise (KPI `change_abs` was `-18631.460000000006`): every money number (KPI cost and cost per conversion with their previous value and change, campaign table cost and CPA, series values and baseline band for money metrics, alert evidence for money metrics) is rounded to the currency's minor unit at the API boundary; equal amounts now read as "flat" (#14)
 - Settings page explains who receives email (only the listed addresses; linked users get in-app only) and warns when email is on with no address
 - Alert page delivery status counts people and email recipients once after a severity update (and says "alert + 1 update"); chart normal range and y-axis never go below zero
 - Chart y-axis labels no longer repeat on small ranges: whole-number steps when the range allows, otherwise the decimals the step needs (₹8.50); large values keep none

@@ -73,6 +73,7 @@ If the brief and a design doc disagree, **the brief wins for this PR**; update t
 | `DATABASE_URL_TEST` | `postgresql+psycopg://anometrics:anometrics@localhost:5432/anometrics_test` | PR-04 |
 | `APP_BASE_URL` | `http://localhost:4200` | PR-11 |
 | `JWT_SIGNING_KEY` | (required outside tests) | PR-17 |
+| `DISPLAY_TIME_ZONE` | `Asia/Kolkata` (time zone of the times in the stale-data banner) | PR-22 |
 | `DEMO_PASSWORD` | `demo-password-123` (local/e2e only) | PR-17 |
 | `MAIL_BACKEND` | `smtp` (`smtp`, `memory`, `failing`; last two for tests only) | PR-20 |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_USE_TLS` | mailpit: `localhost`, `1025`, `alerts@anometrics.local` | PR-20 |
