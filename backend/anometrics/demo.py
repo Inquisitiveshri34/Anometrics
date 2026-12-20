@@ -183,10 +183,10 @@ def set_e2e_recipients(engine: Engine) -> None:
 # and the real defaults.
 
 # Open critical alerts the E2E suite needs on one seed for `--repeat-each=3`.
-# How it was worked out: one full pass of the suite on a fresh seed moved 2 critical alerts out of
-# "open" (E2E-04 and E2E-12 each acknowledge one). Three repeats consume 3 x 2 = 6, and the last test
-# still needs one open alert to click, so 6 + 1 = 7. If you add a spec that changes a critical alert,
-# raise E2E_CRITICAL_ALERTS_PER_RUN.
+# How it was worked out: one full pass of the suite on a fresh seed moved 2 critical alerts
+# out of "open" (E2E-04 and E2E-12 each acknowledge one). Three repeats consume 3 x 2 = 6,
+# and the last test still needs one open alert to click, so 6 + 1 = 7.
+# If you add a spec that changes a critical alert, raise E2E_CRITICAL_ALERTS_PER_RUN.
 E2E_CRITICAL_ALERTS_PER_RUN = 2
 E2E_REPEATS = 3
 E2E_MIN_OPEN_CRITICAL = E2E_CRITICAL_ALERTS_PER_RUN * E2E_REPEATS + 1
