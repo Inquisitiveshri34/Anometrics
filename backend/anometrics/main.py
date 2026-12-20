@@ -21,6 +21,7 @@ from anometrics.api.routers import (
     status,
 )
 from anometrics.api.routers import settings as settings_router
+from anometrics.api.security_headers import SecurityHeadersMiddleware
 from anometrics.core.config import get_settings
 from anometrics.core.logging import configure_logging
 
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.anometrics_env == "cloud")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.app_base_url],
