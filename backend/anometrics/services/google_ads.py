@@ -26,6 +26,12 @@ def normalize_customer_id(value: str) -> str:
     return customer_id
 
 
+def has_active_accounts(engine: Engine) -> bool:
+    """Whether any active `google_ads` account exists (checked without touching Google Ads)."""
+    with Session(engine) as session:
+        return bool(accounts_repo.get_active_accounts(session, "google_ads"))
+
+
 def build_source(engine: Engine, settings: Settings | None = None) -> GoogleAdsSource:
     """A source whose accounts are the active `google_ads` accounts in the database."""
 

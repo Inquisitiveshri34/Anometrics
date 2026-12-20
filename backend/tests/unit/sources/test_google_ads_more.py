@@ -296,3 +296,47 @@ def test_accounts_add_rejects_a_malformed_id(script, cli):
     script("two_customers.json")
     result = cli("accounts", "add", "--google-ads", "abc", expect_exit=1)
     assert "INVALID_CUSTOMER_ID" in result.output
+
+
+@pytest.fixture
+def no_google_ads(monkeypatch):
+    """No fake script and no credentials: what a fresh local, CI or demo environment looks like."""
+    for name in (
+        "ANOMETRICS_GOOGLE_ADS_FAKE",
+        "GOOGLE_ADS_CLIENT_ID",
+        "GOOGLE_ADS_CLIENT_SECRET",
+        "GOOGLE_ADS_REFRESH_TOKEN",
+        "GOOGLE_ADS_LOGIN_CUSTOMER_ID",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(Path(__file__).parent)  # so no .env is picked up
+    reset_app_caches()
+    yield
+    reset_app_caches()
+
+
+@pytest.mark.integration
+def test_pipeline_all_skips_google_ads_without_accounts_or_credentials(no_google_ads, cli, sql):
+    result = cli("pipeline", "--source", "all")
+    assert result.exit_code == 0
+    skipped = [line for line in result.output.splitlines() if "skipping google_ads" in line]
+    assert len(skipped) == 1 and "info" in skipped[0]
+    assert sql("SELECT count(*) AS n FROM job_runs")[0]["n"] == 0
+
+
+@pytest.mark.integration
+def test_pipeline_all_still_runs_the_dataset_when_google_ads_is_skipped(
+    no_google_ads, cli, sql, tmp_path
+):
+    from tests.helpers.mini import prepare_mini
+
+    manifest = prepare_mini(tmp_path)
+    cli("pipeline", "--source", "all", "--manifest", manifest, "--as-of", "2026-02-15")
+    sources = {r["source"] for r in sql("SELECT source FROM job_runs WHERE job_type='pipeline'")}
+    assert sources == {"dataset"}
+
+
+@pytest.mark.integration
+def test_pipeline_google_ads_alone_still_reports_missing_credentials(no_google_ads, cli):
+    result = cli("pipeline", "--source", "google_ads", expect_exit=1)
+    assert "AUTH_FAILED" in result.output

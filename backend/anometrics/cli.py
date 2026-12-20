@@ -13,6 +13,7 @@ from alembic.config import Config
 from anometrics import __version__
 from anometrics.core.config import get_settings
 from anometrics.core.errors import AnometricsError
+from anometrics.core.logging import get_logger
 from anometrics.sources.base import SourceAdapter
 from anometrics.sources.csv_dataset import CsvDatasetSource
 from anometrics.sources.manifest import extra_columns, validate_manifest
@@ -232,6 +233,13 @@ def detect_command(
         raise typer.Exit(code=1)
 
 
+def _has_google_ads_accounts() -> bool:
+    from anometrics.db.session import get_engine
+    from anometrics.services.google_ads import has_active_accounts
+
+    return has_active_accounts(get_engine())
+
+
 @app.command("pipeline")
 def pipeline_command(
     source: Annotated[str, typer.Option("--source", help="dataset, google_ads or all.")],
@@ -258,6 +266,10 @@ def pipeline_command(
         kinds = ["google_ads"]
     ok = True
     for kind in kinds:
+        if kind == "google_ads" and source == "all" and not _has_google_ads_accounts():
+            # Nothing to read (and maybe no credentials either): not a failure, not retried.
+            get_logger(__name__).info("pipeline: skipping google_ads, no active accounts")
+            continue
         try:
             adapter, dataset_id = _build_source(kind, manifest, as_of_date)
             result = PipelineJob(
