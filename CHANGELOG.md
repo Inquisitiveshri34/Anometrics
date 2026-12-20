@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The note field of the status dialog receives keyboard focus when the dialog opens (the focus call ran before the dialog was rendered)
 - The alert list no longer shifts while loading (fixed column widths, reserved table height): Lighthouse layout shift on `/alerts` went from 0.754 to 0.025 (fixed filter and account-switcher widths, reserved height while the list loads)
+- The cloud-engine database URL test no longer inherits `DATABASE_URL` from earlier tests: database fixtures set it through a session-scoped `MonkeyPatch` that restores the environment, and the unit test removes it explicitly (#34)
 - A zero-conversion anomaly is no longer retracted two days later by the ordinary conversions z-score pass when the zero still holds (it was missed on seasonal and noisy data)
 - A pipeline or ingest that fails before it starts (missing or invalid dataset manifest, a source that cannot be built) is now recorded as a failed run with a readable error, so `/status` and the stale-data banner show it
 - Money in API responses no longer carries floating-point noise (KPI `change_abs` was `-18631.460000000006`): every money number (KPI cost and cost per conversion with their previous value and change, campaign table cost and CPA, series values and baseline band for money metrics, alert evidence for money metrics) is rounded to the currency's minor unit at the API boundary; equal amounts now read as "flat" (#14)
