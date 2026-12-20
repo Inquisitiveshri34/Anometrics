@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A pipeline or ingest that fails before it starts (missing or invalid dataset manifest, a source that cannot be built) is now recorded as a failed run with a readable error, so `/status` and the stale-data banner show it
 - Money in API responses no longer carries floating-point noise (KPI `change_abs` was `-18631.460000000006`): every money number (KPI cost and cost per conversion with their previous value and change, campaign table cost and CPA, series values and baseline band for money metrics, alert evidence for money metrics) is rounded to the currency's minor unit at the API boundary; equal amounts now read as "flat" (#14)
 - Settings page explains who receives email (only the listed addresses; linked users get in-app only) and warns when email is on with no address
 - Alert page delivery status counts people and email recipients once after a severity update (and says "alert + 1 update"); chart normal range and y-axis never go below zero

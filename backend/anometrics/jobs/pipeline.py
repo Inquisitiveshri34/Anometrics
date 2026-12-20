@@ -158,3 +158,35 @@ def _status(ingest: str, *later: str) -> str:
     if ingest == "succeeded" and all(s == "succeeded" for s in later):
         return "succeeded"
     return "partial"
+
+
+def record_failed_run(
+    engine: Engine,
+    *,
+    job_type: str,
+    source: str,
+    trigger: str,
+    error_code: str,
+    error_message: str,
+    clock: Clock | None = None,
+) -> uuid.UUID:
+    """Record a run that failed before it could start (the source could not even be built).
+
+    Without this record the failure would leave no trace, and `/status` and the banner would
+    keep saying the data is fine.
+    """
+    clock = clock or SystemClock()
+    with sessionmaker(bind=engine).begin() as session:
+        run_id = jobs_repo.create_run(
+            session, job_type=job_type, trigger=trigger, started_at=clock.now(), source=source
+        )
+        jobs_repo.finish_run(
+            session,
+            run_id,
+            status="failed",
+            finished_at=clock.now(),
+            error_code=error_code,
+            error_message=error_message[:2000],
+        )
+    _log.error("run failed before it started", error_code=error_code, run_id=str(run_id))
+    return run_id

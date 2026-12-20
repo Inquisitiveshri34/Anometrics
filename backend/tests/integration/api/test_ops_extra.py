@@ -179,3 +179,46 @@ def test_status_message_uses_the_display_time_zone(
         # 01:02 UTC is 06:32 in Asia/Kolkata
         "Data may be out of date: last update failed at 06:32 on 17 Dec 2026."
     )
+
+
+def test_a_missing_manifest_leaves_a_failed_run_that_the_banner_shows(
+    tmp_path: Any, cli: Any, api: Any, sql: Sql
+) -> None:
+    quick_seed(cli, tmp_path)
+    result = cli(
+        "pipeline", "--source", "dataset", "--manifest", tmp_path / "nope.yaml", expect_exit=1
+    )
+    assert "MANIFEST_INVALID" in result.output and "nope.yaml" in result.output
+
+    runs = sql(
+        "SELECT status, error_code, error_message FROM job_runs "
+        "WHERE parent_run_id IS NULL AND status = 'failed'"
+    )
+    assert len(runs) == 1 and runs[0]["error_code"] == "MANIFEST_INVALID"
+    assert "nope.yaml" in runs[0]["error_message"]
+
+    status = api.get("/status").json()
+    assert status["data_stale"] is True and status["reason"] == "last_run_failed"
+    assert status["latest_run"]["error_code"] == "MANIFEST_INVALID"
+    listed = api.get("/job-runs", params={"status": "failed"}).json()["items"]
+    assert "nope.yaml" in listed[0]["error_message"]  # readable, not the generic text
+
+
+def test_ingest_with_a_missing_manifest_is_recorded_too(tmp_path: Any, cli: Any, sql: Sql) -> None:
+    quick_seed(cli, tmp_path)
+    cli("ingest", "--source", "dataset", "--manifest", tmp_path / "nope.yaml", expect_exit=1)
+    runs = sql("SELECT job_type, error_code FROM job_runs WHERE status = 'failed'")
+    assert runs == [{"job_type": "ingest", "error_code": "MANIFEST_INVALID"}]
+
+
+def test_admin_pipeline_with_an_unusable_manifest_records_a_failed_run(
+    tmp_path: Any, cli: Any, api: Any
+) -> None:
+    quick_seed(cli, tmp_path)
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("dataset_id: [not, a, manifest\n")
+    accepted = api.post("/admin/jobs/pipeline", json={"source": "dataset", "manifest": str(broken)})
+    assert accepted.status_code == 202
+    run = api.get(f"/job-runs/{accepted.json()['run_id']}").json()
+    assert run["status"] == "failed" and run["error_code"] == "MANIFEST_INVALID"
+    assert api.get("/status").json()["reason"] == "last_run_failed"

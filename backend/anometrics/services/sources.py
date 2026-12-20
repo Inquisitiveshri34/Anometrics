@@ -7,8 +7,10 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
+from anometrics.core.errors import AnometricsError
 from anometrics.sources.base import SourceAdapter
 from anometrics.sources.csv_dataset import CsvDatasetSource
+from anometrics.sources.manifest import ManifestError
 
 
 def build_source(
@@ -20,5 +22,14 @@ def build_source(
 
         return build_google_ads(engine), None
     assert manifest is not None
-    dataset = CsvDatasetSource(manifest, as_of=as_of)
+    try:
+        dataset = CsvDatasetSource(manifest, as_of=as_of)
+    except ManifestError as exc:
+        raise AnometricsError(
+            f"The dataset manifest {manifest} is not usable:\n{exc}", "MANIFEST_INVALID"
+        ) from exc
+    except (OSError, ValueError, KeyError) as exc:
+        raise AnometricsError(
+            f"The dataset behind {manifest} could not be read: {exc}", "SOURCE_UNAVAILABLE"
+        ) from exc
     return dataset, dataset.manifest.dataset_id

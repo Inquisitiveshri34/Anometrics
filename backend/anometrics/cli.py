@@ -137,6 +137,27 @@ def _build_source(
     return build_source(source, manifest, as_of, get_engine())
 
 
+def _build_source_or_record(
+    job_type: str, source: str, manifest: Path | None, as_of: date | None, *, trigger: str
+) -> tuple[SourceAdapter, str | None]:
+    """Build the source; when that fails, leave a failed run behind so the banner shows it."""
+    from anometrics.db.session import get_engine
+    from anometrics.jobs.pipeline import record_failed_run
+
+    try:
+        return _build_source(source, manifest, as_of)
+    except AnometricsError as exc:
+        record_failed_run(
+            get_engine(),
+            job_type=job_type,
+            source=source,
+            trigger=trigger,
+            error_code=exc.code,
+            error_message=exc.message,
+        )
+        raise
+
+
 @app.command()
 def ingest(
     source: Annotated[str, typer.Option("--source", help="dataset or google_ads.")],
@@ -172,7 +193,9 @@ def ingest(
     end = _parse_date("--to", date_to)
 
     try:
-        adapter, dataset_id = _build_source(source, manifest, as_of_date)
+        adapter, dataset_id = _build_source_or_record(
+            "ingest", source, manifest, as_of_date, trigger="manual"
+        )
         job = IngestJob(adapter, get_engine(), trigger="manual", dataset_id=dataset_id)
         result = job.run(
             as_of=as_of_date, date_from=start, date_to=end, account_external_id=account
@@ -313,7 +336,9 @@ def pipeline_command(
             get_logger(__name__).info("pipeline: skipping google_ads, no active accounts")
             continue
         try:
-            adapter, dataset_id = _build_source(kind, manifest, as_of_date)
+            adapter, dataset_id = _build_source_or_record(
+                "pipeline", kind, manifest, as_of_date, trigger="manual"
+            )
             result = PipelineJob(
                 adapter, get_engine(), trigger="manual", dataset_id=dataset_id
             ).run(as_of=as_of_date)

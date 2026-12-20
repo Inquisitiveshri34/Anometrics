@@ -17,8 +17,9 @@ from typing import Protocol
 from fastapi import BackgroundTasks
 from sqlalchemy import Engine
 
+from anometrics.core.errors import AnometricsError
 from anometrics.core.logging import get_logger
-from anometrics.jobs.pipeline import PipelineJob
+from anometrics.jobs.pipeline import PipelineJob, record_failed_run
 
 _log = get_logger(__name__)
 
@@ -58,9 +59,21 @@ class LocalRunner:
     def run_pipeline(self, spec: PipelineSpec) -> uuid.UUID:
         from anometrics.services.sources import build_source
 
-        jobs: list[tuple[PipelineJob, uuid.UUID]] = []
+        jobs: list[tuple[PipelineJob | None, uuid.UUID]] = []
         for kind in spec.kinds:
-            adapter, dataset_id = build_source(kind, spec.manifest, None, self._engine)
+            try:
+                adapter, dataset_id = build_source(kind, spec.manifest, None, self._engine)
+            except AnometricsError as exc:
+                failed = record_failed_run(
+                    self._engine,
+                    job_type="pipeline",
+                    source=kind,
+                    trigger="api",
+                    error_code=exc.code,
+                    error_message=exc.message,
+                )
+                jobs.append((None, failed))  # already finished; the id is still handed out
+                continue
             job = PipelineJob(adapter, self._engine, trigger="api", dataset_id=dataset_id)
             jobs.append((job, job.start()))
         self._tasks.add_task(_run_pipelines, jobs)
@@ -75,8 +88,10 @@ class LocalRunner:
         return run_id
 
 
-def _run_pipelines(jobs: list[tuple[PipelineJob, uuid.UUID]]) -> None:
+def _run_pipelines(jobs: list[tuple[PipelineJob | None, uuid.UUID]]) -> None:
     for job, run_id in jobs:
+        if job is None:
+            continue
         try:
             job.run(run_id=run_id)
         except Exception as exc:  # the run record already holds the failure
