@@ -103,19 +103,17 @@ def retry_delay_seconds(exc: BaseException) -> float | None:
     """The wait the server asked for (`QuotaErrorDetails.retry_delay`), when it sent one."""
     direct = getattr(exc, "retry_delay", None)
     if isinstance(direct, int | float):
-        return float(direct)
+        return float(direct) if direct > 0 else None
     failure = getattr(exc, "failure", None)
     for error in getattr(failure, "errors", None) or ():
-        delay = getattr(
-            getattr(getattr(error, "details", None), "quota_error_details", None),
-            "retry_delay",
-            None,
-        )
+        details = getattr(getattr(error, "details", None), "quota_error_details", None)
+        delay = getattr(details, "retry_delay", None)
         if delay is None:
             continue
-        if hasattr(delay, "total_seconds"):
-            return float(delay.total_seconds())
-        seconds = getattr(delay, "seconds", None)
-        if seconds is not None:
-            return float(seconds) + float(getattr(delay, "nanos", 0)) / 1e9
+        if hasattr(delay, "total_seconds"):  # proto-plus gives a timedelta (0 when absent)
+            seconds = float(delay.total_seconds())
+        else:
+            seconds = float(getattr(delay, "seconds", 0)) + float(getattr(delay, "nanos", 0)) / 1e9
+        if seconds > 0:
+            return seconds
     return None
