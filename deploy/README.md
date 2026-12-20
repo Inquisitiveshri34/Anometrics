@@ -17,7 +17,7 @@ The YAML files contain `${PLACEHOLDERS}` that the workflow fills in with `envsub
 
 ## Order of operations
 
-1. Create the billing budget (console).
+1. Create the billing budget: `PROJECT_ID=… BILLING_ACCOUNT=… bash deploy/scripts/budget.sh` (or in the console).
 2. `PROJECT_ID=… bash deploy/scripts/bootstrap-gcp.sh`. Safe to repeat; the second run prints "No changes".
 3. Add secret values; set the GitHub repository variables the script prints.
 4. Merge to `main` or run the *Deploy* workflow by hand.

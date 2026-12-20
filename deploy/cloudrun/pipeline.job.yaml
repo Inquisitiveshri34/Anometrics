@@ -23,14 +23,15 @@ spec:
               # yesterday) in /tmp, then runs `anometrics` with the args below. Admin-triggered
               # runs replace the args (CloudRunJobRunner), so the script ends with exec
               # "$@". The manifest is copied first because `data generate` writes its checksum
-              # back into it. The image must contain /app/data/manifests/demo_live.yaml.
+              # back into it. The manifest ships inside the package (anometrics/demo_data), a copy of
+              # data/manifests/demo_live.yaml that a unit test keeps identical.
               command:
                 - sh
                 - -c
                 - >-
                   set -e;
                   mkdir -p /tmp/demo/manifests;
-                  cp /app/data/manifests/demo_live.yaml /tmp/demo/manifests/demo_live.yaml;
+                  cp "$(python -c 'import anometrics.demo_data as d, pathlib; print(pathlib.Path(d.__file__).parent / "demo_live.yaml")')" /tmp/demo/manifests/demo_live.yaml;
                   anometrics data generate /tmp/demo/manifests/demo_live.yaml;
                   exec anometrics "$@"
                 - anometrics

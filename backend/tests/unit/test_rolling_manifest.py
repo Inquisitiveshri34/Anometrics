@@ -70,3 +70,12 @@ def test_a_different_day_gives_a_different_file(manifest, tmp_path):
 
 def test_bad_today_is_a_usage_error(manifest):
     assert _invoke("data", "generate", manifest, "--today", "yesterday").exit_code == 2
+
+
+def test_packaged_demo_manifest_matches_the_repo_copy():
+    """The cloud job reads the copy inside the package; it must not drift from data/manifests."""
+    import anometrics.demo_data as demo_data
+    from pathlib import Path
+
+    packaged = Path(demo_data.__file__).parent / "demo_live.yaml"
+    assert packaged.read_bytes() == DEMO.read_bytes()
