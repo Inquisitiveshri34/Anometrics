@@ -17,16 +17,14 @@ class GridPoint:
     window_days: int
     threshold: float
     zero_conv_min_baseline: int
-    # Evaluation-only variant: ratio metrics (cpa, cvr) never open an alert on their own.
-    evidence_only_ratio: bool = False
     label: str = ""
 
 
 DEFAULTS = GridPoint("zscore", 14, 3.0, 3)
+# Ratio metrics (cpa, cvr) are evidence only in the real alert code (D26), so every point is "C".
 VARIANTS = (
-    GridPoint("zscore", 14, 3.0, 3, False, "A"),
-    GridPoint("zscore", 14, 3.5, 3, False, "B"),
-    GridPoint("zscore", 14, 3.5, 3, True, "C"),
+    GridPoint("zscore", 14, 3.0, 3, "C@3.0"),
+    GridPoint("zscore", 14, 3.5, 3, "C@3.5"),
 )
 
 

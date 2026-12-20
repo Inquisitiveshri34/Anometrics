@@ -60,29 +60,7 @@ def test_no_alerts_gives_none_not_a_crash():
     assert metrics.recall_all == 0.0 and metrics.false_alarms_per_campaign_month == 0.0
 
 
-def test_variants_grid_is_a_b_c():
-    a, b, c = build_grid("variants")
-    assert (a.threshold, b.threshold, c.threshold) == (3.0, 3.5, 3.5)
-    assert (a.evidence_only_ratio, b.evidence_only_ratio, c.evidence_only_ratio) == (
-        False,
-        False,
-        True,
-    )
-
-
-def test_ratio_metrics_are_evidence_only_when_anchored():
-    from anometrics.evaluation.matching import keep_ratio_as_evidence_only
-
-    other = D + timedelta(days=1)
-    detections = [
-        Detection("ACC1", "C1", "cpa", "zscore", D, D, "critical"),  # alone: dropped
-        Detection("ACC1", "C1", "cvr", "zscore", other, other, "critical"),  # anchored below
-        Detection("ACC1", "C1", "conversions", "zscore", other, other, "warning"),
-        Detection("ACC1", "C2", "cost", "zscore", D, D, "warning"),  # other campaign, no effect
-    ]
-    kept = keep_ratio_as_evidence_only(detections)
-    assert [(d.metric, d.metric_date) for d in kept] == [
-        ("cvr", other),
-        ("conversions", other),
-        ("cost", D),
-    ]
+def test_variants_grid_is_c_at_two_thresholds():
+    low, high = build_grid("variants")
+    assert (low.threshold, high.threshold) == (3.0, 3.5)
+    assert {low.method, high.method} == {"zscore"}
