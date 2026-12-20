@@ -117,7 +117,7 @@ C at 3.0 stays above 1.0 (1.85), so **the default threshold is 3.5**. Major reca
 
 ## 8. Locked test changes (D24)
 
-Reason for all of them: "D24: default threshold changed by evaluation evidence". Only the threshold value on the named line changed.
+Reason for all of them: "D24: default threshold changed by evaluation evidence". Only the threshold value on the named lines changed.
 
 | File | Line | Change |
 | --- | --- | --- |
@@ -126,6 +126,7 @@ Reason for all of them: "D24: default threshold changed by evaluation evidence".
 | `tests/acceptance/test_pr19_settings.py` | 11 | default settings payload threshold `3.0` → `3.5` |
 | `tests/acceptance/test_pr19_settings.py` | 72 | the value set in the history test `3.5` → `3.0`, so it is still a change from the new default |
 | `tests/acceptance/test_pr25_evaluation.py` | 92 | quick-grid row threshold `3.0` → `3.5` |
+| `frontend/e2e/tests/settings.spec.ts` | 15 and 22 | the threshold the E2E-06 test saves and expects, `3.5` → `3.0` (D24 made 3.5 the default, so saving 3.5 is no longer a change and writes no history row) |
 
 ## 9. Readability review (AN-107)
 
