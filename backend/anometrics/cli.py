@@ -13,6 +13,7 @@ from alembic.config import Config
 from anometrics import __version__
 from anometrics.core.config import get_settings
 from anometrics.core.errors import AnometricsError
+from anometrics.sources.base import SourceAdapter
 from anometrics.sources.csv_dataset import CsvDatasetSource
 from anometrics.sources.manifest import extra_columns, validate_manifest
 
@@ -33,6 +34,10 @@ app.add_typer(demo_app, name="demo")
 
 users_app = typer.Typer(no_args_is_help=True, help="Users and their account links.")
 app.add_typer(users_app, name="users")
+
+
+accounts_app = typer.Typer(no_args_is_help=True, help="Accounts to monitor.")
+app.add_typer(accounts_app, name="accounts")
 
 
 @app.callback()
@@ -121,6 +126,21 @@ def _parse_date(option: str, value: str | None) -> date | None:
         raise typer.BadParameter(f"{value!r} is not a YYYY-MM-DD date", param_hint=option) from exc
 
 
+def _build_source(
+    source: str, manifest: Path | None, as_of: date | None
+) -> tuple[SourceAdapter, str | None]:
+    """The adapter for `--source` and the dataset id to record on its accounts (datasets only)."""
+    from anometrics.db.session import get_engine
+
+    if source == "google_ads":
+        from anometrics.services.google_ads import build_source
+
+        return build_source(get_engine()), None
+    assert manifest is not None
+    dataset = CsvDatasetSource(manifest, as_of=as_of)
+    return dataset, dataset.manifest.dataset_id
+
+
 @app.command()
 def ingest(
     source: Annotated[str, typer.Option("--source", help="dataset or google_ads.")],
@@ -145,12 +165,9 @@ def ingest(
     from anometrics.db.session import get_engine
     from anometrics.jobs.ingest import IngestJob
 
-    if source == "google_ads":
-        typer.echo("The google_ads source is not available yet.", err=True)
-        raise typer.Exit(code=2)
-    if source != "dataset":
+    if source not in ("dataset", "google_ads"):
         raise typer.BadParameter("must be 'dataset' or 'google_ads'", param_hint="--source")
-    if manifest is None:
+    if source == "dataset" and manifest is None:
         raise typer.BadParameter("--manifest is required with --source dataset")
     if (date_from is None) != (date_to is None):
         raise typer.BadParameter("--from and --to must be given together")
@@ -159,10 +176,8 @@ def ingest(
     end = _parse_date("--to", date_to)
 
     try:
-        dataset = CsvDatasetSource(manifest, as_of=as_of_date)
-        job = IngestJob(
-            dataset, get_engine(), trigger="manual", dataset_id=dataset.manifest.dataset_id
-        )
+        adapter, dataset_id = _build_source(source, manifest, as_of_date)
+        job = IngestJob(adapter, get_engine(), trigger="manual", dataset_id=dataset_id)
         result = job.run(
             as_of=as_of_date, date_from=start, date_to=end, account_external_id=account
         )
@@ -231,30 +246,34 @@ def pipeline_command(
     from anometrics.db.session import get_engine
     from anometrics.jobs.pipeline import PipelineJob
 
-    if source in ("google_ads", "all"):
-        typer.echo(f"The {source} source is not available yet.", err=True)
-        raise typer.Exit(code=2)
-    if source != "dataset":
+    if source not in ("dataset", "google_ads", "all"):
         raise typer.BadParameter("must be 'dataset', 'google_ads' or 'all'", param_hint="--source")
-    if manifest is None:
+    if source == "dataset" and manifest is None:
         raise typer.BadParameter("--manifest is required with --source dataset")
     as_of_date = _parse_date("--as-of", as_of)
 
-    try:
-        dataset = CsvDatasetSource(manifest, as_of=as_of_date)
-        result = PipelineJob(
-            dataset, get_engine(), trigger="manual", dataset_id=dataset.manifest.dataset_id
-        ).run(as_of=as_of_date)
-    except AnometricsError as exc:
-        typer.echo(f"{exc.code}: {exc.message}", err=True)
-        raise typer.Exit(code=1) from exc
-
-    typer.echo(
-        f"anomalies: {result.anomalies_created}  alerts: {result.alerts_created}  "
-        f"notifications: {result.notify.notifications_sent if result.notify else 0}"
-    )
-    typer.echo(f"run {result.run_id}: {result.status}")
-    if result.status != "succeeded":
+    # `all` runs the dataset pipeline (when a manifest is given) and then the Google Ads one.
+    kinds = ["dataset", "google_ads"] if source == "all" else [source]
+    if source == "all" and manifest is None:
+        kinds = ["google_ads"]
+    ok = True
+    for kind in kinds:
+        try:
+            adapter, dataset_id = _build_source(kind, manifest, as_of_date)
+            result = PipelineJob(
+                adapter, get_engine(), trigger="manual", dataset_id=dataset_id
+            ).run(as_of=as_of_date)
+        except AnometricsError as exc:
+            typer.echo(f"{exc.code}: {exc.message}", err=True)
+            raise typer.Exit(code=1) from exc
+        typer.echo(
+            f"{kind + ': ' if source == 'all' else ''}"
+            f"anomalies: {result.anomalies_created}  alerts: {result.alerts_created}  "
+            f"notifications: {result.notify.notifications_sent if result.notify else 0}"
+        )
+        typer.echo(f"run {result.run_id}: {result.status}")
+        ok = ok and result.status == "succeeded"
+    if not ok:
         raise typer.Exit(code=1)
 
 
@@ -352,3 +371,24 @@ def users_link(
         typer.echo(f"{exc.code}: {exc.message}", err=True)
         raise typer.Exit(code=1) from exc
     typer.echo(f"linked {email} to {', '.join(account)}")
+
+
+@accounts_app.command("add")
+def accounts_add(
+    google_ads: Annotated[
+        str,
+        typer.Option(
+            "--google-ads", help="Google Ads customer ID (10 digits) of a client account."
+        ),
+    ],
+) -> None:
+    """Add a Google Ads account: reads its name, currency and time zone from the API."""
+    from anometrics.db.session import get_engine
+    from anometrics.services.google_ads import add_account
+
+    try:
+        info = add_account(get_engine(), google_ads)
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"added {info.external_id}: {info.name} ({info.currency_code}, {info.time_zone})")
