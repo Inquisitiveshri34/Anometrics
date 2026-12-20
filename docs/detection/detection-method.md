@@ -357,16 +357,16 @@ That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad dat
 
 ### 11.3 Measured (PR-25)
 
-The real rate is far above the estimate. At the defaults the replay of four synthetic sets gave **1.8 to 3.7 false alarms per campaign-month** and a median delay of 1 day (details and per-metric breakdown in the [evaluation report](../evaluation/evaluation-report.md)):
+The real rate is far above the estimate. At the defaults the replay of four synthetic sets gave **1.8 to 3.7 false alarms per campaign-month** and a median delay of 1 day (details, per-metric breakdown and variants in the [evaluation report](../evaluation/evaluation-report.md)):
 
 | Dataset | Precision | Recall (all / major) | False alarms per campaign-month |
 | --- | --- | --- | --- |
 | `synthetic_v1` | 13.1% | 100% / 100% | 3.49 |
-| `synthetic_seasonal_v1` | 3.5% | 67% / 67% | 3.27 |
+| `synthetic_seasonal_v1` | 7.0% | 100% / 100% | 3.15 |
 | `synthetic_small_v1` | 9.1% | 75% / 67% | 1.79 |
 | `synthetic_shift_v1` | 13.7% | 100% / 100% | 3.75 |
 
-Most false alarms come from `cpa`, `cvr` and `conversions`. Threshold 3.5 roughly halves them. The defaults were not changed (decision D24).
+Most false alarms come from `cpa`, `cvr` and `conversions`. Threshold 3.5 roughly halves them; threshold 3.5 with `cpa`/`cvr` as evidence only (simulated) gives 0.3 to 1.1 on three sets and 33% mean precision on the hold-out sets. The defaults were not changed (decision D24). The conversions z-score pass no longer retracts a zero-conversion anomaly while the rule still holds (found by this evaluation).
 
 ### 11.2 Evaluation grid (FR-26)
 

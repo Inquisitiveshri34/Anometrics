@@ -1,6 +1,6 @@
 # Evaluation results: synthetic_shift_v1
 
-Checksum `de7525bc9e534f134b9dfa144045dbf0cf2f6f9be2fc33056ceddbb4b22449b0` · commit `71c1e4a` · grid `default`
+Checksum `de7525bc9e534f134b9dfa144045dbf0cf2f6f9be2fc33056ceddbb4b22449b0` · commit `f345e06` · grid `default`
 
 | method | window_days | threshold | zero_conv_min_baseline | precision | recall_all | recall_major | f1 | median_delay_days | false_alarms_per_campaign_month | severity_agreement | user_false_positives |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -32,7 +32,7 @@ synthetic_v1,zscore,7,3.0,5,ctr,21,2,0.0952,2,0.0000
 synthetic_v1,zscore,7,3.0,5,cvr,64,2,0.0312,2,0.5000
 synthetic_v1,zscore,7,3.0,5,impressions,58,8,0.1379,8,0.6250
 synthetic_v1,zscore,7,3.5,3,clicks,29,7,0.2414,7,0.7143
-synthetic_v1,zscore,7,3.5,3,conversions,38,3,0.0789,3,1.0000
+synthetic_v1,zscore,7,3.5,3,conversions,40,5,0.1250,5,1.0000
 synthetic_v1,zscore,7,3.5,3,cost,35,10,0.2857,10,0.7000
 synthetic_v1,zscore,7,3.5,3,cpa,58,2,0.0345,2,1.0000
 synthetic_v1,zscore,7,3.5,3,cpc,20,3,0.1500,3,0.0000
@@ -40,7 +40,7 @@ synthetic_v1,zscore,7,3.5,3,ctr,8,2,0.2500,2,0.0000
 synthetic_v1,zscore,7,3.5,3,cvr,38,2,0.0526,2,1.0000
 synthetic_v1,zscore,7,3.5,3,impressions,23,8,0.3478,8,0.6250
 synthetic_v1,zscore,7,3.5,5,clicks,29,7,0.2414,7,0.7143
-synthetic_v1,zscore,7,3.5,5,conversions,38,3,0.0789,3,1.0000
+synthetic_v1,zscore,7,3.5,5,conversions,40,5,0.1250,5,1.0000
 synthetic_v1,zscore,7,3.5,5,cost,35,10,0.2857,10,0.7000
 synthetic_v1,zscore,7,3.5,5,cpa,58,2,0.0345,2,1.0000
 synthetic_v1,zscore,7,3.5,5,cpc,20,3,0.1500,3,0.0000
@@ -128,7 +128,7 @@ synthetic_v1,zscore,28,3.0,5,ctr,11,2,0.1818,2,0.0000
 synthetic_v1,zscore,28,3.0,5,cvr,18,1,0.0556,1,1.0000
 synthetic_v1,zscore,28,3.0,5,impressions,20,8,0.4000,8,0.6250
 synthetic_v1,zscore,28,3.5,3,clicks,12,7,0.5833,7,0.7143
-synthetic_v1,zscore,28,3.5,3,conversions,14,2,0.1429,2,1.0000
+synthetic_v1,zscore,28,3.5,3,conversions,17,5,0.2941,5,1.0000
 synthetic_v1,zscore,28,3.5,3,cost,15,10,0.6667,10,0.7000
 synthetic_v1,zscore,28,3.5,3,cpa,29,2,0.0690,2,0.5000
 synthetic_v1,zscore,28,3.5,3,cpc,15,2,0.1333,2,0.0000
@@ -136,7 +136,7 @@ synthetic_v1,zscore,28,3.5,3,ctr,9,2,0.2222,2,0.0000
 synthetic_v1,zscore,28,3.5,3,cvr,10,0,0.0000,0,
 synthetic_v1,zscore,28,3.5,3,impressions,14,8,0.5714,8,0.6250
 synthetic_v1,zscore,28,3.5,5,clicks,12,7,0.5833,7,0.7143
-synthetic_v1,zscore,28,3.5,5,conversions,14,2,0.1429,2,1.0000
+synthetic_v1,zscore,28,3.5,5,conversions,17,5,0.2941,5,1.0000
 synthetic_v1,zscore,28,3.5,5,cost,15,10,0.6667,10,0.7000
 synthetic_v1,zscore,28,3.5,5,cpa,29,2,0.0690,2,0.5000
 synthetic_v1,zscore,28,3.5,5,cpc,15,2,0.1333,2,0.0000
@@ -208,7 +208,7 @@ synthetic_v1,mad,14,2.5,5,ctr,49,3,0.0612,3,0.3333
 synthetic_v1,mad,14,2.5,5,cvr,104,3,0.0288,3,0.6667
 synthetic_v1,mad,14,2.5,5,impressions,104,8,0.0769,8,0.6250
 synthetic_v1,mad,14,3.0,3,clicks,70,7,0.1000,7,0.7143
-synthetic_v1,mad,14,3.0,3,conversions,65,3,0.0462,3,1.0000
+synthetic_v1,mad,14,3.0,3,conversions,67,5,0.0746,5,1.0000
 synthetic_v1,mad,14,3.0,3,cost,66,10,0.1515,10,0.6000
 synthetic_v1,mad,14,3.0,3,cpa,108,2,0.0185,2,0.5000
 synthetic_v1,mad,14,3.0,3,cpc,56,5,0.0893,5,0.6000
@@ -216,7 +216,7 @@ synthetic_v1,mad,14,3.0,3,ctr,22,2,0.0909,2,0.0000
 synthetic_v1,mad,14,3.0,3,cvr,51,3,0.0588,3,0.6667
 synthetic_v1,mad,14,3.0,3,impressions,43,8,0.1860,8,0.6250
 synthetic_v1,mad,14,3.0,5,clicks,70,7,0.1000,7,0.7143
-synthetic_v1,mad,14,3.0,5,conversions,65,3,0.0462,3,1.0000
+synthetic_v1,mad,14,3.0,5,conversions,67,5,0.0746,5,1.0000
 synthetic_v1,mad,14,3.0,5,cost,66,10,0.1515,10,0.6000
 synthetic_v1,mad,14,3.0,5,cpa,108,2,0.0185,2,0.5000
 synthetic_v1,mad,14,3.0,5,cpc,56,5,0.0893,5,0.6000
@@ -224,7 +224,7 @@ synthetic_v1,mad,14,3.0,5,ctr,22,2,0.0909,2,0.0000
 synthetic_v1,mad,14,3.0,5,cvr,51,3,0.0588,3,0.6667
 synthetic_v1,mad,14,3.0,5,impressions,43,8,0.1860,8,0.6250
 synthetic_v1,mad,14,3.5,3,clicks,39,7,0.1795,7,0.7143
-synthetic_v1,mad,14,3.5,3,conversions,34,3,0.0882,3,1.0000
+synthetic_v1,mad,14,3.5,3,conversions,36,5,0.1389,5,1.0000
 synthetic_v1,mad,14,3.5,3,cost,39,10,0.2564,10,0.6000
 synthetic_v1,mad,14,3.5,3,cpa,84,2,0.0238,2,0.5000
 synthetic_v1,mad,14,3.5,3,cpc,35,5,0.1429,5,0.6000
@@ -232,7 +232,7 @@ synthetic_v1,mad,14,3.5,3,ctr,8,2,0.2500,2,0.0000
 synthetic_v1,mad,14,3.5,3,cvr,30,1,0.0333,1,1.0000
 synthetic_v1,mad,14,3.5,3,impressions,23,8,0.3478,8,0.6250
 synthetic_v1,mad,14,3.5,5,clicks,39,7,0.1795,7,0.7143
-synthetic_v1,mad,14,3.5,5,conversions,34,3,0.0882,3,1.0000
+synthetic_v1,mad,14,3.5,5,conversions,36,5,0.1389,5,1.0000
 synthetic_v1,mad,14,3.5,5,cost,39,10,0.2564,10,0.6000
 synthetic_v1,mad,14,3.5,5,cpa,84,2,0.0238,2,0.5000
 synthetic_v1,mad,14,3.5,5,cpc,35,5,0.1429,5,0.6000

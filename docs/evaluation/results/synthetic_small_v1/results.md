@@ -1,6 +1,6 @@
 # Evaluation results: synthetic_small_v1
 
-Checksum `7b98383ed06adf78a42a5e51c27a96737d57dce0a8727475a32ff2057378a376` · commit `71c1e4a` · grid `default`
+Checksum `7b98383ed06adf78a42a5e51c27a96737d57dce0a8727475a32ff2057378a376` · commit `f345e06` · grid `default`
 
 | method | window_days | threshold | zero_conv_min_baseline | precision | recall_all | recall_major | f1 | median_delay_days | false_alarms_per_campaign_month | severity_agreement | user_false_positives |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
