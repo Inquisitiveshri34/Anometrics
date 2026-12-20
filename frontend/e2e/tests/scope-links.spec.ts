@@ -1,4 +1,4 @@
-import { authHeader } from '../support/api';
+import { foreignTargets } from '../support/api';
 import { DEMO_PASSWORD, expect, test, type DemoUser } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 
@@ -17,13 +17,9 @@ for (const withAccountParam of [true, false]) {
   test(`another user's alert link shows not found and keeps meera signed in (${
     withAccountParam ? 'with' : 'without'
   } ?account=)`, async ({ page, playwright }) => {
-    // Arjun's alert and account, as arjun sees them.
+    // An alert and account of arjun that meera is not linked to, looked up through the API.
     const api = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
-    const headers = await authHeader(api, 'arjun');
-    const accounts = await (await api.get('/api/v1/accounts', { headers })).json();
-    const foreignAccountId = accounts.items[0].id as string;
-    const alerts = await (await api.get('/api/v1/alerts', { headers })).json();
-    const foreignAlertId = alerts.items[0].id as string;
+    const { accountId: foreignAccountId, alertId: foreignAlertId } = await foreignTargets(api, 'meera', 'arjun');
     await api.dispose();
     const link = `/alerts/${foreignAlertId}${withAccountParam ? `?account=${foreignAccountId}` : ''}`;
 
@@ -68,12 +64,7 @@ test.describe('as meera', () => {
     playwright,
   }) => {
     const api = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
-    const headers = await authHeader(api, 'arjun');
-    const accounts = await (await api.get('/api/v1/accounts', { headers })).json();
-    const campaigns = await (
-      await api.get(`/api/v1/accounts/${accounts.items[0].id}/campaigns`, { headers })
-    ).json();
-    const foreignCampaignId = campaigns.items[0].id as string;
+    const { campaignId: foreignCampaignId } = await foreignTargets(api, 'meera', 'arjun');
     await api.dispose();
 
     await page.goto(`/campaigns/${foreignCampaignId}`);
