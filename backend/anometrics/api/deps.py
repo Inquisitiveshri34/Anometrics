@@ -6,13 +6,15 @@ import uuid
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import BackgroundTasks, Depends, Header
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from anometrics.core.clock import Clock, SystemClock
 from anometrics.core.config import Settings, get_settings
 from anometrics.core.security import decode_access_token
-from anometrics.db.session import get_session_factory
+from anometrics.db.session import get_engine, get_session_factory
+from anometrics.jobs.runner import JobRunner, LocalRunner
 from anometrics.services import auth as auth_service
 from anometrics.services.auth import (
     CsrfCheckFailedError,
@@ -80,3 +82,18 @@ def require_csrf_header(
 
 ScopeDep = Annotated[list[uuid.UUID], Depends(get_scope)]
 AdminDep = Annotated[UserRecord, Depends(require_admin)]
+
+
+def get_engine_dep() -> Engine:
+    return get_engine()
+
+
+def get_job_runner(
+    background_tasks: BackgroundTasks, engine: Annotated[Engine, Depends(get_engine_dep)]
+) -> JobRunner:
+    """Where admin-triggered jobs run. PR-23 swaps this for the Cloud Run runner in the cloud."""
+    return LocalRunner(background_tasks, engine)
+
+
+EngineDep = Annotated[Engine, Depends(get_engine_dep)]
+JobRunnerDep = Annotated[JobRunner, Depends(get_job_runner)]

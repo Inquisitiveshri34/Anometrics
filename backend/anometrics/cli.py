@@ -132,14 +132,9 @@ def _build_source(
 ) -> tuple[SourceAdapter, str | None]:
     """The adapter for `--source` and the dataset id to record on its accounts (datasets only)."""
     from anometrics.db.session import get_engine
+    from anometrics.services.sources import build_source
 
-    if source == "google_ads":
-        from anometrics.services.google_ads import build_source
-
-        return build_source(get_engine()), None
-    assert manifest is not None
-    dataset = CsvDatasetSource(manifest, as_of=as_of)
-    return dataset, dataset.manifest.dataset_id
+    return build_source(source, manifest, as_of, get_engine())
 
 
 @app.command()

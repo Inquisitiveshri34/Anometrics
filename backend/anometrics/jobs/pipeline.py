@@ -56,15 +56,19 @@ class PipelineJob:
         self._trigger = trigger
         self._dataset_id = dataset_id
 
-    def run(self, *, as_of: date | None = None) -> PipelineResult:
+    def start(self) -> uuid.UUID:
+        """Create the run record now, so a caller can hand its id out before the work begins."""
         with self._sessions.begin() as session:
-            pipeline_id = jobs_repo.create_run(
+            return jobs_repo.create_run(
                 session,
                 job_type="pipeline",
                 trigger=self._trigger,
                 started_at=self._clock.now(),
                 source=self._source.name,
             )
+
+    def run(self, *, as_of: date | None = None, run_id: uuid.UUID | None = None) -> PipelineResult:
+        pipeline_id = run_id if run_id is not None else self.start()
         bind_run(pipeline_id)
         _log.info("pipeline started", source=self._source.name)
 

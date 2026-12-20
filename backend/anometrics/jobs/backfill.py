@@ -190,7 +190,9 @@ def _execute(
     run_id: uuid.UUID | None,
 ) -> BackfillResult:
     if not dry_run:
-        return _work(engine, None, account, start, end, False, notify, trigger, clock, source, run_id)
+        return _work(
+            engine, None, account, start, end, False, notify, trigger, clock, source, run_id
+        )
     # Every job session joins this one connection, so a single rollback undoes the whole run.
     with engine.connect() as connection:
         outer = connection.begin()
@@ -298,16 +300,12 @@ def _work(
 
 def _failure(status: str, accounts: list[tuple[str, str | None]]) -> AnometricsError:
     if any(s == "skipped_locked" for s, _ in accounts):
-        return AnometricsError(
-            "Another run is in progress for this account", "JOB_ALREADY_RUNNING"
-        )
+        return AnometricsError("Another run is in progress for this account", "JOB_ALREADY_RUNNING")
     code = next((c for _, c in accounts if c), "BACKFILL_FAILED")
     return AnometricsError(f"the backfill stopped: {status} ({code})", code)
 
 
-def _finish(
-    engine: Engine, run_id: uuid.UUID, status: str, clock: Clock, **fields: object
-) -> None:
+def _finish(engine: Engine, run_id: uuid.UUID, status: str, clock: Clock, **fields: object) -> None:
     with Session(engine) as session, session.begin():
         jobs_repo.finish_run(
             session,

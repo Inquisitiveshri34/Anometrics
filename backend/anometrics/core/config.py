@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 7
     demo_password: str = "demo-password-123"
+    # Time zone used to word times in the stale-data banner (PR-22).
+    display_time_zone: str = "Asia/Kolkata"
     # Email (PR-20). `smtp` sends through MAIL_HOST; `memory` and `failing` are for tests only.
     mail_backend: Literal["smtp", "memory", "failing"] = "smtp"
     mail_host: str = "localhost"
