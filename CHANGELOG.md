@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Alert page delivery status counts people and email recipients once after a severity update (and says "alert + 1 update"); chart normal range and y-axis never go below zero
 - Chart y-axis labels no longer repeat on small ranges: whole-number steps when the range allows, otherwise the decimals the step needs (₹8.50); large values keep none
 
 ## [0.1.0] — MVP

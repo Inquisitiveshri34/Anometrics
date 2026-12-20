@@ -42,6 +42,27 @@ describe('buildChartConfig', () => {
     expect(config.data.datasets[DATASET.VALUE].data).toEqual([10, 10]);
   });
 
+  it('cuts the normal range off at zero and never lets the y-axis go below it', () => {
+    const wide = point('2026-01-01', { value: 3, baseline: 4, band_low: -200, band_high: 90 });
+    const config = buildChartConfig(
+      series([wide, point('2026-01-02')]),
+      null,
+      'Cost per conversion',
+    );
+    expect(config.data.datasets[DATASET.LOW].data).toEqual([0, 5]);
+    expect(config.data.datasets[DATASET.HIGH].data).toEqual([90, 13]);
+
+    const y = config.options?.scales?.['y'] as {
+      afterDataLimits: (axis: { min: number; max: number }) => void;
+    };
+    const below = { min: -215, max: 100 };
+    y.afterDataLimits(below);
+    expect(below.min).toBe(0);
+    const above = { min: 6, max: 10 };
+    y.afterDataLimits(above);
+    expect(above).toEqual({ min: 6, max: 10 });
+  });
+
   it('draws no band segment where the baseline is null', () => {
     const learning = point('2026-01-02', { baseline: null, band_low: null, band_high: null });
     const config = buildChartConfig(series([point('2026-01-01'), learning]), null, 'Spend');

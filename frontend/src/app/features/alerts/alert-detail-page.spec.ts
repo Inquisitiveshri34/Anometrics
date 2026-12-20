@@ -303,12 +303,18 @@ describe('AlertDetailPage', () => {
 });
 
 describe('deliveryRows', () => {
-  const email = (status: string, recipient = 'm***@example.com') => ({
+  const email = (status: string, recipient = 'm***@example.com', severity = 'critical') => ({
     channel: 'email',
     recipient,
     status,
+    severity,
   });
-  const inApp = (status: string) => ({ channel: 'in_app', recipient: 'u***@example.com', status });
+  const inApp = (status: string, recipient = 'u***@example.com', severity = 'critical') => ({
+    channel: 'in_app',
+    recipient,
+    status,
+    severity,
+  });
 
   it('always names both channels', () => {
     expect(deliveryRows([]).map((r) => r.text)).toEqual(['In-app: not sent', 'Email not sent']);
@@ -341,5 +347,40 @@ describe('deliveryRows', () => {
       'In-app: not sent (campaign muted)',
       'Email not sent (campaign muted)',
     ]);
+  });
+
+  it('counts people and recipients once after a severity update', () => {
+    // 3 people were told at warning and again at critical; one address got both emails.
+    const people = ['a***@x.com', 'b***@x.com', 'c***@x.com'];
+    const rows = deliveryRows([
+      ...people.map((p) => inApp('sent', p, 'warning')),
+      ...people.map((p) => inApp('sent', p, 'critical')),
+      email('sent', 'm***@example.com', 'warning'),
+      email('sent', 'm***@example.com', 'critical'),
+    ]);
+    expect(rows[0].text).toBe('In-app: sent to 3 people');
+    expect(rows[1]).toEqual({
+      channel: 'email',
+      text: 'Email sent to m***@example.com (alert + 1 update)',
+      state: 'ok',
+    });
+  });
+
+  it('says how many updates when severity rose twice', () => {
+    const rows = deliveryRows([
+      email('sent', 'm***@example.com', 'info'),
+      email('sent', 'm***@example.com', 'warning'),
+      email('sent', 'm***@example.com', 'critical'),
+    ]);
+    expect(rows[1].text).toBe('Email sent to m***@example.com (alert + 2 updates)');
+  });
+
+  it('lists a failed recipient once even when both the alert and its update failed', () => {
+    const rows = deliveryRows([
+      email('sent', 'a***@x.com', 'warning'),
+      email('failed', 'b***@x.com', 'warning'),
+      email('failed', 'b***@x.com', 'critical'),
+    ]);
+    expect(rows[1].text).toBe('Email not delivered to 1 recipient (b***@x.com)');
   });
 });

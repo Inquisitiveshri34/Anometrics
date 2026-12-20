@@ -1192,6 +1192,10 @@
             ],
             "title": "Sent At"
           },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -1201,7 +1205,8 @@
           "channel",
           "recipient",
           "status",
-          "sent_at"
+          "sent_at",
+          "severity"
         ],
         "title": "NotificationOut",
         "type": "object"

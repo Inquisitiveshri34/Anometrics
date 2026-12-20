@@ -101,6 +101,7 @@ class NotificationView:
     recipient: str
     status: str
     sent_at: datetime | None
+    severity: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +217,7 @@ def get_alert(session: Session, scope: Sequence[uuid.UUID], alert_id: uuid.UUID)
                 recipient=mask_email(n.recipient if n.channel == "email" else n.user_email or ""),
                 status=n.status,
                 sent_at=n.sent_at,
+                severity=n.severity,
             )
             for n in alerts_repo.load_notifications(session, alert_id)
         ],

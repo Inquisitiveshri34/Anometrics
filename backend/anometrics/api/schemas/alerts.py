@@ -64,6 +64,7 @@ class NotificationOut(BaseModel):
     recipient: str
     status: str
     sent_at: datetime | None
+    severity: str  # the alert's severity at that notification; a higher one means an update
 
 
 class AlertDetail(AlertListItem):

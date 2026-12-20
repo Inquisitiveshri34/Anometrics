@@ -92,11 +92,12 @@ export function buildChartConfig(
       return point ? read(point) : null;
     });
   // Height of the plotted values (the normal range included): decides whether whole-number ticks fit.
-  const plotted = [
-    ...pick((p) => p.value),
-    ...pick((p) => p.band_low),
-    ...pick((p) => p.band_high),
-  ].filter((v): v is number => v !== null);
+  // None of the metrics can be negative, so the normal range is cut off at zero (a wide band
+  // around a small usual value would otherwise reach below it).
+  const bandLow = pick((p) => (p.band_low === null ? null : Math.max(0, p.band_low)));
+  const plotted = [...pick((p) => p.value), ...bandLow, ...pick((p) => p.band_high)].filter(
+    (v): v is number => v !== null,
+  );
   const valueSpan = plotted.length > 0 ? Math.max(...plotted) - Math.min(...plotted) : 0;
   const anomalyAt = (index: number): Anomaly | null => byDate.get(days[index])?.anomaly ?? null;
   const money = (v: number | null) => formatSeriesValue(series.unit, series.currency_code, v);
@@ -109,7 +110,7 @@ export function buildChartConfig(
       datasets: [
         {
           label: 'Normal range, low',
-          data: pick((p) => p.band_low),
+          data: bandLow,
           borderWidth: 0,
           pointRadius: 0,
           pointHitRadius: 0,
@@ -185,6 +186,10 @@ export function buildChartConfig(
         },
         y: {
           beginAtZero: false,
+          // Never let the axis start below zero, whatever the band or the autoscale says.
+          afterDataLimits: (axis) => {
+            if (axis.min < 0) axis.min = 0;
+          },
           ticks: {
             // Whole-number steps whenever the range is wide enough; otherwise the labels below
             // show the decimals the step needs, so no two ticks read the same.

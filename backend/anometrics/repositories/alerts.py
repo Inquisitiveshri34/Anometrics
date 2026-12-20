@@ -441,6 +441,7 @@ class NotificationRow:
     user_email: str | None
     status: str
     sent_at: datetime | None
+    severity: str  # the alert's severity when this notification was made (updates differ)
 
 
 @dataclass(frozen=True, slots=True)
@@ -591,7 +592,7 @@ def load_events(session: Session, alert_id: uuid.UUID) -> list[EventRow]:
 def load_notifications(session: Session, alert_id: uuid.UUID) -> list[NotificationRow]:
     rows = session.execute(
         text(
-            "SELECT n.channel, n.recipient, u.email, n.status, n.sent_at "
+            "SELECT n.channel, n.recipient, u.email, n.status, n.sent_at, n.alert_severity "
             "FROM notifications n LEFT JOIN users u ON u.id = n.user_id "
             "WHERE n.alert_id = :id ORDER BY n.created_at, n.id"
         ),
