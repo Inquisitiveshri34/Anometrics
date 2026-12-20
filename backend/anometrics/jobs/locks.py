@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Engine, text
 
 from anometrics.core.errors import LockNotAcquired
 
@@ -30,3 +30,13 @@ def advisory_lock(connection: Connection, job_type: str, account_id: uuid.UUID) 
         connection.rollback()
         connection.execute(text(f"SELECT pg_advisory_unlock({key})"), params)
         connection.commit()
+
+
+def is_held(engine: Engine, job_type: str, account_id: uuid.UUID) -> bool:
+    """Whether another session holds the lock right now (it is released again at once)."""
+    with engine.connect() as connection:
+        try:
+            with advisory_lock(connection, job_type, account_id):
+                return False
+        except LockNotAcquired:
+            return True

@@ -228,7 +228,54 @@ def detect_command(
             f"{row.account:<16}{row.anomalies_created:>10}{row.anomalies_retracted:>10}"
             f"{row.alerts_created:>8}  {row.status}{note}"
         )
+    for row in result.summaries:
+        if row.status == "skipped_locked":
+            typer.echo("Another detect run is in progress for this account")
     typer.echo(f"detect: {result.status}")
+    if result.status != "succeeded":
+        raise typer.Exit(code=1)
+
+
+@app.command("backfill")
+def backfill_command(
+    account: Annotated[str, typer.Option("--account", help="External account ID.")],
+    date_from: Annotated[str, typer.Option("--from", help="First date (YYYY-MM-DD).")],
+    date_to: Annotated[str, typer.Option("--to", help="Last date (YYYY-MM-DD).")],
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Run in a transaction that is rolled back.")
+    ] = False,
+    notify: Annotated[
+        bool, typer.Option("--notify", help="Send notifications for the alerts it creates.")
+    ] = False,
+) -> None:
+    """Re-ingest a date range and re-score every day in order, without duplicates."""
+    from anometrics.jobs.backfill import backfill
+
+    start = _parse_date("--from", date_from)
+    end = _parse_date("--to", date_to)
+    assert start is not None and end is not None
+    try:
+        result = backfill(account, start, end, dry_run=dry_run, notify=notify)
+    except AnometricsError as exc:
+        typer.echo(f"{exc.code}: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if result.dry_run:
+        typer.echo("DRY RUN — no changes saved")
+    typer.echo(f"account {result.account}: {result.start} to {result.end} ({result.days} days)")
+    would = "would " if result.dry_run else ""
+    if result.ingest_skipped:
+        typer.echo("ingest: skipped (dataset account, stored rows are re-scored as they are)")
+    typer.echo(f"rows that {would}change: {result.rows_changed}")
+    typer.echo(f"anomalies that {would}be created: {result.anomalies_created}")
+    typer.echo(f"anomalies that {would}be retracted: {result.anomalies_retracted}")
+    typer.echo(f"alerts that {would}be created: {result.alerts_created}")
+    if result.dry_run and notify:
+        typer.echo("notifications: none are sent in a dry run")
+    elif notify:
+        typer.echo(f"notifications sent: {result.notifications_sent}")
+    if result.run_id is not None:
+        typer.echo(f"run {result.run_id}: {result.status}")
     if result.status != "succeeded":
         raise typer.Exit(code=1)
 
