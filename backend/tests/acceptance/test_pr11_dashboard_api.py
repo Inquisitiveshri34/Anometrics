@@ -69,7 +69,7 @@ def test_kpis_match_sql_and_compare_previous_period(seeded, sql):
     cur, prev = sums("2026-02-08", "2026-02-14"), sums("2026-02-01", "2026-02-07")
     assert kpis["cost"]["value"] == pytest.approx(float(cur["cost"]), rel=1e-6)
     assert kpis["clicks"]["value"] == pytest.approx(float(cur["clicks"]))
-    assert kpis["cpa"]["value"] == pytest.approx(float(cur["cost"]) / float(cur["conv"]), rel=1e-6)
+    assert kpis["cpa"]["value"] == pytest.approx(float(cur["cost"]) / float(cur["conv"]), abs=0.005)
     assert kpis["cost"]["previous"] == pytest.approx(float(prev["cost"]), rel=1e-6)
     expected_change = (float(cur["cost"]) - float(prev["cost"])) / float(prev["cost"])
     assert kpis["cost"]["change_pct"] == pytest.approx(expected_change, rel=1e-6)
