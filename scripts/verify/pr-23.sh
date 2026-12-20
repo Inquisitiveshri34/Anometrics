@@ -11,6 +11,11 @@ step "lint" make lint
 step "all tests" make test
 step "PR-23 locked tests" bash -c "cd backend && uv run pytest tests/acceptance/test_pr23_ready.py -q"
 
+# Same linter and version as CI (hadolint-action v3.1.0 runs hadolint 2.12.0, default threshold).
+for dockerfile in backend/Dockerfile frontend/Dockerfile; do
+  step "hadolint $dockerfile" bash -c "docker run --rm -i hadolint/hadolint:v2.12.0 < $dockerfile"
+done
+
 step "build production API image" docker build --target runtime -t anometrics-api:verify backend
 step "build production web image" docker build --target runtime -t anometrics-web:verify -f frontend/Dockerfile .
 uid="$(docker run --rm --entrypoint id anometrics-api:verify -u)"
