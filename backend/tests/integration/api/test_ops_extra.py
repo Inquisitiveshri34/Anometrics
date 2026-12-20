@@ -175,9 +175,7 @@ def test_status_message_uses_the_display_time_zone(
     )
     status = api.get("/status").json()
     assert status["reason"] == "last_run_failed"
-    assert (
-        status["message"]
-        == (
-            "Data may be out of date: last update failed at 06:32 on 17 Dec 2026."  # 01:02 UTC = 06:32 IST
-        )
+    assert status["message"] == (
+        # 01:02 UTC is 06:32 in Asia/Kolkata
+        "Data may be out of date: last update failed at 06:32 on 17 Dec 2026."
     )

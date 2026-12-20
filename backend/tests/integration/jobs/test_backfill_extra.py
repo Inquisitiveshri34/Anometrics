@@ -16,12 +16,9 @@ Sql = Callable[..., list[dict[str, Any]]]
 
 def _clear_acc1_alerts(sql: Sql) -> None:
     acc = "(SELECT id FROM accounts WHERE external_id='ACC1')"
-    sql(
-        f"DELETE FROM notifications WHERE alert_id IN (SELECT id FROM alerts WHERE account_id = {acc})"
-    )
-    sql(
-        f"DELETE FROM alert_events WHERE alert_id IN (SELECT id FROM alerts WHERE account_id = {acc})"
-    )
+    alerts = f"(SELECT id FROM alerts WHERE account_id = {acc})"
+    sql(f"DELETE FROM notifications WHERE alert_id IN {alerts}")
+    sql(f"DELETE FROM alert_events WHERE alert_id IN {alerts}")
     sql(
         "DELETE FROM anomalies WHERE campaign_id IN "
         f"(SELECT id FROM campaigns WHERE account_id = {acc})"
