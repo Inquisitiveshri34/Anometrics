@@ -92,8 +92,14 @@ def write_report(
     out.mkdir(parents=True, exist_ok=True)
     commit = git_commit(repo)
     rows = rows_for(evaluation, commit)
-    with (out / "results.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")
+    variants = grid == "variants"
+    name = "results_variants" if variants else "results"
+    if variants:
+        for csv_row, scored in zip(rows, evaluation.points, strict=True):
+            csv_row["variant"] = scored.point.label
+    columns = ("variant", *COLUMNS) if variants else COLUMNS
+    with (out / f"{name}.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -102,6 +108,7 @@ def write_report(
         for row in by_metric(item.result, evaluation.labels):
             breakdown.append(
                 {
+                    "variant": item.point.label,
                     "dataset_id": evaluation.manifest.dataset_id,
                     "method": item.point.method,
                     "window_days": str(item.point.window_days),
@@ -115,23 +122,29 @@ def write_report(
                     "severity_agreement": _fmt(row.severity_agreement),
                 }
             )
-    with (out / "results_by_metric.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=BREAKDOWN_COLUMNS, lineterminator="\n")
+    with (out / f"{name}_by_metric.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=("variant", *BREAKDOWN_COLUMNS) if variants else BREAKDOWN_COLUMNS,
+            lineterminator="\n",
+            extrasaction="ignore",
+        )
         writer.writeheader()
         writer.writerows(breakdown)
 
+    md_columns = (("variant",) if variants else ()) + COLUMNS[3:]
     fp = evaluation.points[0].metrics.user_false_positives if evaluation.points else 0
     lines = [
         f"# Evaluation results: {evaluation.manifest.dataset_id}",
         "",
         f"Checksum `{rows[0]['checksum'] if rows else ''}` · commit `{commit}` · grid `{grid}`",
         "",
-        "| " + " | ".join(COLUMNS[3:]) + " |",
-        "| " + " | ".join("---" for _ in COLUMNS[3:]) + " |",
+        "| " + " | ".join(md_columns) + " |",
+        "| " + " | ".join("---" for _ in md_columns) + " |",
     ]
-    lines += ["| " + " | ".join(row[c] for c in COLUMNS[3:]) + " |" for row in rows]
+    lines += ["| " + " | ".join(row[c] for c in md_columns) + " |" for row in rows]
     lines += ["", f"User-marked false positives: {fp}", ""]
-    (out / "results.md").write_text("\n".join(lines), encoding="utf-8")
+    (out / f"{name}.md").write_text("\n".join(lines), encoding="utf-8")
     return rows
 
 

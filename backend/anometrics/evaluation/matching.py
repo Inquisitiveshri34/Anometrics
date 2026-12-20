@@ -42,3 +42,22 @@ def match(detections: Iterable[Detection], labels: Iterable[Label]) -> MatchResu
         for anomaly_id in sorted(anomaly_ids):
             matched.setdefault(anomaly_id, []).append(detection)
     return MatchResult(matched, unmatched)
+
+
+RATIO_METRICS = frozenset({"cpa", "cvr"})
+ANCHOR_METRICS = frozenset({"cost", "clicks", "impressions", "conversions"})
+
+
+def keep_ratio_as_evidence_only(detections: Iterable[Detection]) -> list[Detection]:
+    """Drop `cpa`/`cvr` detections that have no anchor metric anomalous on the same campaign-day.
+
+    A ratio metric then never opens an alert: it is kept (as evidence) only when cost, clicks,
+    impressions or conversions of the same campaign and day are anomalous too.
+    """
+    items = list(detections)
+    anchored = {(d.account, d.campaign, d.metric_date) for d in items if d.metric in ANCHOR_METRICS}
+    return [
+        d
+        for d in items
+        if d.metric not in RATIO_METRICS or (d.account, d.campaign, d.metric_date) in anchored
+    ]

@@ -19,7 +19,7 @@ from sqlalchemy.engine import make_url
 
 from anometrics.core.config import get_settings
 from anometrics.evaluation.grid import GridPoint
-from anometrics.evaluation.matching import match
+from anometrics.evaluation.matching import keep_ratio_as_evidence_only, match
 from anometrics.evaluation.metrics import summarise
 from anometrics.evaluation.types import Detection, Label, MatchResult, Metrics
 from anometrics.jobs.detect import DetectJob
@@ -216,6 +216,8 @@ def evaluate_dataset(
                 detections = _replay_point(engine, point, sources, days, manifest.dataset_id)
                 if on_point_done is not None:
                     on_point_done(engine, point)
+                if point.evidence_only_ratio:
+                    detections = keep_ratio_as_evidence_only(detections)
                 matched = match(detections, labels)
                 results.append(
                     PointResult(

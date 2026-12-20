@@ -341,12 +341,13 @@ def evaluate_command(
     from anometrics.evaluation.report import append_experiment_log, git_commit, write_report
     from anometrics.sources.manifest import ManifestError, load_manifest
 
-    if grid not in ("default", "quick"):
-        raise typer.BadParameter("must be 'default' or 'quick'", param_hint="--grid")
+    if grid not in ("default", "quick", "variants"):
+        raise typer.BadParameter("must be 'default', 'quick' or 'variants'", param_hint="--grid")
     repo = Path(__file__).resolve().parents[2]
     try:
         dataset_id = load_manifest(manifest).dataset_id
-        target = out or repo / "docs" / "evaluation" / "results" / dataset_id
+        sub = Path("variants") if grid == "variants" else Path()
+        target = out or repo / "docs" / "evaluation" / "results" / dataset_id / sub
         evaluation = evaluate_dataset(manifest, build_grid(grid), main_engine=get_engine())
     except (AnometricsError, ManifestError) as exc:
         typer.echo(f"{getattr(exc, 'code', 'MANIFEST_INVALID')}: {exc}", err=True)
