@@ -2,7 +2,6 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  globalSetup: './global-setup.ts',
   timeout: 30_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
@@ -15,5 +14,13 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Each browser starts from freshly seeded data: seed-1 -> chromium -> seed-2 -> firefox -> seed-3 -> webkit.
+  projects: [
+    { name: 'seed-1', testMatch: /seed\.setup\.ts/ },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /seed\.setup\.ts/, dependencies: ['seed-1'] },
+    { name: 'seed-2', testMatch: /seed\.setup\.ts/, dependencies: ['chromium'] },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /seed\.setup\.ts/, dependencies: ['seed-2'] },
+    { name: 'seed-3', testMatch: /seed\.setup\.ts/, dependencies: ['firefox'] },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /seed\.setup\.ts/, dependencies: ['seed-3'] },
+  ],
 });
