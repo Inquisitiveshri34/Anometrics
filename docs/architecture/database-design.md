@@ -274,7 +274,7 @@ The `WHERE … IS DISTINCT FROM` clause makes unchanged rows a no-op, so a re-ru
 | in_app_enabled | boolean | true | |
 | email_enabled | boolean | true | |
 | email_min_severity | text | `'warning'` | `IN ('info','warning','critical')` |
-| email_recipients | text[] | `{}` | Each validated as an email in the application |
+| email_recipients | text[] | `{}` | Each validated as an email in the application. **Email goes only to the addresses in `email_recipients`; users linked to the account get in-app notifications only. An empty list means no email.** |
 | updated_by | uuid | | FK users SET NULL |
 | updated_at | timestamptz | `now()` | |
 

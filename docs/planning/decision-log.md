@@ -45,6 +45,7 @@
 | D20 | PostgreSQL advisory locks for job concurrency | Operations | Accepted |
 | D21 | SearchStream for daily metric reports | Integration | Accepted |
 | D22 | Synthetic, manifest-described data as the primary evaluation set | Evaluation | Accepted |
+| D23 | Email goes only to the addresses in `email_recipients`; linked users get in-app notifications only | Alerts | Accepted |
 | OD1 | Database hosting | Deployment | **Open** — decide by M7 |
 | OD2 | Email provider | Alerts | **Closed** — plain SMTP, provider chosen by configuration (PR-20), see [OD2](#od2--email-provider-decide-by-m5) |
 | OD3 | Chart library | Frontend | **Closed** — Chart.js 4 (PR-15), see [OD3](#od3--chart-library-decide-by-m4) |
@@ -163,6 +164,11 @@
 - **Context:** Test accounts have no metrics; real data has no labels.
 - **Decision:** manifest-described synthetic datasets with planted anomalies, multiple stress variants, and an optional public dataset (OD5).
 - **Consequences:** + measurable precision/recall; + reproducible. − risk of optimistic results (R14), stated openly in the report.
+
+### D23 — Who receives alert email
+- **Context:** users are linked to accounts for access (they see its data and get in-app notifications); an email address is not necessarily a user (a shared inbox, an owner who never logs in).
+- **Decision:** email goes only to the addresses in the account's `email_recipients`; users linked to the account get in-app notifications only. An empty list means no email (the default). The settings page says so next to the field and warns when email is on with an empty list; saving that is still allowed.
+- **Consequences:** + no one is emailed by surprise, and recipients need not be users. − a linked user who wants email must also be listed; an account with email on and an empty list silently sends nothing, hence the warning.
 
 ---
 
