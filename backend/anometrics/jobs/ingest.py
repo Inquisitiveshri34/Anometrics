@@ -6,7 +6,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -22,8 +22,11 @@ from anometrics.repositories import campaigns as campaigns_repo
 from anometrics.repositories import jobs as jobs_repo
 from anometrics.repositories import metrics as metrics_repo
 from anometrics.sources.base import AccountInfo, SourceAdapter
+from anometrics.sources.google_ads_errors import RunStopped
 
 DEFAULT_HISTORY_DAYS = 90
+# Error codes that leave an account `partial` (it may succeed on a later run) instead of `failed`.
+PARTIAL_CODES = frozenset({"QUOTA_EXHAUSTED"})
 _log = get_logger(__name__)
 
 
@@ -55,6 +58,13 @@ class _Outcome:
     rows_upserted: int
     rows_filled: int
     dirty: dict[uuid.UUID, set[date]]
+
+
+@runtime_checkable
+class _RefreshableSource(Protocol):
+    """Sources whose account metadata can change at the source (Google Ads)."""
+
+    def refresh_account(self, account: AccountInfo) -> AccountInfo: ...
 
 
 class IngestJob:
@@ -107,11 +117,19 @@ class IngestJob:
 
         summaries: list[AccountSummary] = []
         dirty: dict[uuid.UUID, set[date]] = defaultdict(set)
+        stopped: RunStopped | None = None
         try:
             for info in infos:
-                summary, account_dirty = self._ingest_account(
-                    info, parent_id, as_of, date_from, date_to
-                )
+                try:
+                    summary, account_dirty = self._ingest_account(
+                        info, parent_id, as_of, date_from, date_to
+                    )
+                except RunStopped as exc:  # no account can work: do not try the others
+                    summaries.append(
+                        AccountSummary(info.external_id, "failed", error_code=exc.code)
+                    )
+                    stopped = exc
+                    break
                 summaries.append(summary)
                 for campaign_id, days in account_dirty.items():
                     dirty[campaign_id] |= days
@@ -119,7 +137,7 @@ class IngestJob:
             unbind_account()
 
         statuses = {s.status for s in summaries}
-        status = _parent_status(statuses)
+        status = "failed" if stopped is not None else _parent_status(statuses)
         with self._sessions.begin() as session:
             jobs_repo.finish_run(
                 session,
@@ -129,6 +147,8 @@ class IngestJob:
                 rows_read=sum(s.rows_read for s in summaries),
                 rows_upserted=sum(s.rows_upserted for s in summaries),
                 rows_filled=sum(s.rows_filled for s in summaries),
+                error_code=stopped.code if stopped is not None else None,
+                error_message=stopped.message[:2000] if stopped is not None else None,
             )
         _log.info("ingest finished", status=status)
         return IngestResult(parent_id, status, dict(dirty), summaries)
@@ -180,8 +200,11 @@ class IngestJob:
             code = exc.code if isinstance(exc, AnometricsError) else "INGEST_FAILED"
             message = exc.message if isinstance(exc, AnometricsError) else str(exc)
             ctx.logger.error("account ingest failed", error_code=code, error=message)
-            self._finish(child_id, "failed", error_code=code, error_message=message[:2000])
-            return AccountSummary(info.external_id, "failed", error_code=code), {}
+            status = "partial" if code in PARTIAL_CODES else "failed"
+            self._finish(child_id, status, error_code=code, error_message=message[:2000])
+            if isinstance(exc, RunStopped):
+                raise
+            return AccountSummary(info.external_id, status, error_code=code), {}
 
         self._finish(
             child_id,
@@ -221,6 +244,10 @@ class IngestJob:
         date_from: date | None,
         date_to: date | None,
     ) -> _Outcome:
+        if isinstance(self._source, _RefreshableSource):
+            info = self._source.refresh_account(
+                info
+            )  # name, currency or time zone may have changed
         validate_tz(info.time_zone)
         today = as_of or local_today(info.time_zone, ctx.clock.now())
 

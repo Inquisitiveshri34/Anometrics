@@ -7,7 +7,8 @@
 | Document | `docs/data/google-ads-integration.md` |
 | Version | 0.1 (draft) |
 | Author | Diya Shrivastava |
-| Last updated | 2026-12-17 (facts about the API checked on this date) |
+| Last updated | 2026-12-20 (access-model facts checked 2026-12-17; client library and API version checked 2026-12-20) |
+| Library | `google-ads` **35.2.0** (pinned in `backend/pyproject.toml` and `uv.lock`); it ships API `v23`–`v26`, so `v26` is the pinned API version (checked 2026-12-20 against the installed package) |
 | Code | `backend/anometrics/sources/google_ads.py` |
 | Related | [data-sources](data-sources.md) · [FR-01 – FR-03, FR-17, FR-23](../requirements/functional-requirements.md#e2--data-ingestion) · [risk-register R1, R2, R11, R12](../planning/risk-register.md) |
 
@@ -68,7 +69,10 @@ As of the check date:
 | `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | `1234567890` | no | Manager account used to access client accounts (digits only) |
 | `GOOGLE_ADS_USE_PROTO_PLUS` | `true` | no | Library message type; `true` gives friendlier Python objects |
 | `ANOMETRICS_GOOGLE_ADS_API_VERSION` | `v26` | no | Pinned API version (NFR-15) |
-| `ANOMETRICS_GOOGLE_ADS_MAX_RETRIES` | `5` | no | Backoff attempts (FR-03) |
+| `ANOMETRICS_BACKOFF_BASE_SECONDS` | `2` | no | First backoff delay in seconds; doubles each attempt, 5 attempts in total (FR-03). Tests set `0` |
+| `ANOMETRICS_GOOGLE_ADS_FAKE` | path to a script JSON | no | Offline fake instead of the real API (tests only; refused when `ANOMETRICS_ENV=cloud`, see §11) |
+
+`.env` is read for the `GOOGLE_ADS_*` names too (the library itself only looks at the process environment). A `GOOGLE_ADS_DEVELOPER_TOKEN` in the environment is dropped before the client is built.
 
 The client is built with the library's environment loader and an explicit version, e.g. `GoogleAdsClient.load_from_env(version=settings.google_ads_api_version)`. No developer token variable is set.
 
@@ -165,9 +169,11 @@ At demo scale a daily-metrics query returns at most a few hundred rows (campaign
 | Transient server/network | gRPC `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL` | Yes, same backoff | Continue | — |
 | Expired/revoked refresh token | OAuth `invalid_grant` / `AuthenticationError` | No | Account `failed` | `AUTH_FAILED` |
 | No access to customer / wrong login customer | `AuthorizationError` (e.g. user permission denied, customer not enabled) | No | Account `failed` | `ACCOUNT_NOT_ACCESSIBLE` |
-| Project lacks needed access level (e.g. production account with Test access) | `AuthorizationError` | No | Account `failed` | `ACCESS_LEVEL_INSUFFICIENT` |
+| Project lacks needed access level (e.g. production account with Test access) | `AuthorizationError` | No | Account `failed` | `ACCOUNT_NOT_ACCESSIBLE` (the code does not tell it apart from the row above yet; `ACCESS_LEVEL_INSUFFICIENT` is reserved) |
 | Bad query (bug) | `QueryError` | No | Account `failed` | `QUERY_ERROR` |
-| Unsupported API version (sunset) | Version error / not found | No | All accounts `failed` | `API_VERSION_UNSUPPORTED` |
+| Unsupported API version (sunset) | Version error / not found (gRPC `UNIMPLEMENTED` / `NOT_FOUND`) | No | Run `failed`; remaining accounts are not tried | `API_VERSION_UNSUPPORTED` |
+| Retries used up | 5 failed attempts in a row | — | Account `failed` | `RATE_LIMITED` |
+| Anything else | Unknown error | No | Account `failed` | `SOURCE_ERROR` |
 
 The `request_id` returned with every Google Ads API failure is logged (not the credentials), which is what Google support asks for.
 
@@ -206,41 +212,14 @@ Even 100 accounts would use ~300 of the 15,000 daily operations available with T
 
 ## 10. Adapter outline
 
-```python
-class GoogleAdsSource(SourceAdapter):
-    name = "google_ads"
+`GoogleAdsSource(settings, accounts=..., sleeper=...)` in `sources/google_ads.py` implements `SourceAdapter`:
 
-    def __init__(self, settings: Settings, sleeper: Callable[[float], None] = time.sleep):
-        self._client = GoogleAdsClient.load_from_env(version=settings.google_ads_api_version)
-        self._service = self._client.get_service("GoogleAdsService")
-        self._retry = BackoffPolicy(base=2.0, factor=2.0, max_attempts=settings.max_retries,
-                                    jitter=0.25, sleeper=sleeper)
-
-    def fetch_daily_metrics(self, account: AccountInfo, start: date, end: date) -> Iterator[MetricRow]:
-        query = DAILY_METRICS_GAQL.format(start=start.isoformat(), end=end.isoformat())
-
-        def run() -> list[MetricRow]:
-            rows: list[MetricRow] = []
-            stream = self._service.search_stream(customer_id=account.external_id, query=query)
-            for batch in stream:
-                for r in batch.results:
-                    rows.append(MetricRow(
-                        account_external_id=account.external_id,
-                        campaign_external_id=str(r.campaign.id),
-                        metric_date=date.fromisoformat(r.segments.date),
-                        impressions=r.metrics.impressions,
-                        clicks=r.metrics.clicks,
-                        cost_micros=r.metrics.cost_micros,
-                        conversions=Decimal(str(r.metrics.conversions)).quantize(Decimal("0.0001")),
-                        conversion_value_micros=to_micros(r.metrics.conversions_value),
-                    ))
-            return rows      # materialised so a mid-stream failure retries cleanly
-
-        yield from self._retry.call(run, classify=classify_google_ads_error)
-```
-
-- `classify_google_ads_error` maps exceptions to **retry / stop-account / stop-run** using §8.1.
-- `sleeper` is injected so tests run instantly.
+- `accounts` is a callable returning the active `google_ads` accounts (built from the database by `services/google_ads.py`), so the source never touches the database.
+- `fetch_account(customer_id)` runs the §5.1 query through `search`, rejects managers (`MANAGER_ACCOUNT`), and backs `accounts add --google-ads`. `refresh_account` does the same for a known account at the start of every ingest, so renames and time-zone changes arrive.
+- `list_campaigns` runs §5.2 through `search`; iterating the result reads every page.
+- `fetch_daily_metrics` runs §5.3 through `search_stream`. Each attempt reads the whole stream into a list, so a mid-stream failure retries the whole query and the upsert stays idempotent.
+- Every call goes through `BackoffPolicy.call` with `classify(error_kind(exc))` (`sources/google_ads_errors.py`). Retryable kinds sleep and try again; `stop_account` and `stop_run` decisions, and exhausted retries (`RATE_LIMITED`), surface as `AccountStopped` / `RunStopped` with a fixed message and a stable code. No text from the library exception is copied into messages, so credentials cannot leak.
+- The ingest job records `partial` for `QUOTA_EXHAUSTED` and `failed` for every other account-level code; a `RunStopped` fails the parent run and skips the remaining accounts.
 - The login customer ID comes from the environment and is applied by the library to every request.
 
 ## 11. Testing
@@ -248,7 +227,7 @@ class GoogleAdsSource(SourceAdapter):
 | Level | What | How |
 | --- | --- | --- |
 | Unit | Row mapping, micros conversion, query building, error classification, backoff schedule | Fake result objects; injected sleeper |
-| Integration | Adapter + ingest job + database | A `FakeGoogleAdsService` returning fixture batches (including empty results, a mid-stream failure, two rate-limit errors then success, a quota error, an auth error) |
+| Integration | Adapter + ingest job + database | A `FakeGoogleAdsService` (`sources/google_ads_fake.py`) driven by a JSON script, returning fixture batches (including empty results, a mid-stream failure, two rate-limit errors then success, a quota error, an auth error) |
 | Contract | Fixture shapes match the pinned API version | Fixtures recorded once from the real test account (metadata/campaigns) and hand-built metric rows following the documented field types; re-checked at each version bump |
 | Manual smoke | Real call to the test account | Step 10 of §3, before each release and after each version bump |
 
@@ -271,3 +250,7 @@ No automated test calls the real API in CI (it would need secrets and could hit 
 | Ingest succeeds with 0 rows | Expected for test accounts (no metrics) | Use the dataset source for metrics |
 | Query works in UI tools but fails in code | API version differs | Check `ANOMETRICS_GOOGLE_ADS_API_VERSION` and library version |
 | Developer-token warnings in old examples | Examples written before the 2026 sunset | Remove `developer_token` from config; update the library |
+
+## 14. Fake script format (tests)
+
+`ANOMETRICS_GOOGLE_ADS_FAKE=/path/script.json` replaces the real API. Keys: `customers`, `campaigns`, `metrics` (all keyed by customer ID), `errors` (`{customer: {"search": [...], "search_stream": [...]}}`, consumed one entry per call, in order), and optional `page_size` / `batch_size`. An error entry is an error kind from §8 (for example `RESOURCE_TEMPORARILY_EXHAUSTED`) or `UNAVAILABLE_MID_STREAM` (first batch, then `UNAVAILABLE`). Metric rows come back only when their date is inside the query's `BETWEEN` range. The adapter refuses the fake when `ANOMETRICS_ENV=cloud`. Example scripts: `backend/tests/fixtures/google_ads/`.

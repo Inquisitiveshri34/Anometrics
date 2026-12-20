@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Fixed key for `local` and `ci` only; `ANOMETRICS_ENV=cloud` refuses to start without a real one.
@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     mail_password: str = ""
     mail_use_tls: bool = False
     mail_retry_base_seconds: float = 2.0
+    # Google Ads source (PR-21). Credentials (GOOGLE_ADS_*) are read by the client library itself.
+    google_ads_api_version: str = Field(
+        default="v26", validation_alias="ANOMETRICS_GOOGLE_ADS_API_VERSION"
+    )
+    google_ads_fake: str = Field(default="", validation_alias="ANOMETRICS_GOOGLE_ADS_FAKE")
+    backoff_base_seconds: float = Field(
+        default=2.0, validation_alias="ANOMETRICS_BACKOFF_BASE_SECONDS"
+    )
 
     @model_validator(mode="after")
     def _check_signing_key(self) -> Settings:
