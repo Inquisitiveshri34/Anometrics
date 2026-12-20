@@ -1,4 +1,4 @@
-.PHONY: help bootstrap lint test-unit test-int test up down logs migrate seed-demo seed-e2e api-client e2e api-dev
+.PHONY: help bootstrap lint test-unit test-int test up down logs migrate seed-demo seed-e2e api-client e2e api-dev eval
 
 .DEFAULT_GOAL := help
 
@@ -18,6 +18,7 @@ help:
 	@echo "  api-client"
 	@echo "  e2e"
 	@echo "  api-dev"
+	@echo "  eval"
 
 bootstrap:
 	cd backend && uv sync
@@ -66,3 +67,12 @@ e2e:
 
 api-dev:
 	cd backend && uv run uvicorn anometrics.main:create_app --factory --reload --port 8000
+
+# Evaluate every labelled dataset on the full grid (slow). Needs the database from `make up`.
+EVAL_MANIFESTS := synthetic_v1 synthetic_seasonal_v1 synthetic_small_v1 synthetic_shift_v1
+
+eval:
+	cd backend && for m in $(EVAL_MANIFESTS); do \
+		uv run anometrics data generate ../data/manifests/$$m.yaml && \
+		uv run anometrics evaluate --manifest ../data/manifests/$$m.yaml --grid default || exit 1; \
+	done

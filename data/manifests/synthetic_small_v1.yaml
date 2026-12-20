@@ -1,0 +1,89 @@
+# Stress dataset. Immutable once results are published from it: any change means a new dataset_id.
+schema_version: 1
+dataset_id: synthetic_small_v1
+title: Synthetic low-volume stress set v1
+description: 2 accounts, 6 campaigns, 90 days with 5-30 clicks per day, checks the minimum-volume rules and the noise of small counts.
+source: synthetic
+licence:
+  name: generated
+  url: null
+  allows_redistribution: true
+  notes: Created by `anometrics data generate`
+file:
+  path: ../raw/synthetic_small_v1.csv
+  format: csv
+  delimiter: ","
+  encoding: utf-8
+  header: true
+checksum_sha256: "7b98383ed06adf78a42a5e51c27a96737d57dce0a8727475a32ff2057378a376"
+date_range:
+  start: 2026-01-01
+  end: 2026-03-31
+timezone: Asia/Kolkata
+currency: INR
+money_unit: units
+column_map:
+  metric_date: date
+  account_external_id: account
+  campaign_external_id: campaign
+  campaign_name: campaign_name
+  campaign_status: campaign_status
+  impressions: impr
+  clicks: clicks
+  cost: spend
+  conversions: conv
+  conversion_value: revenue
+accounts:
+  - code: ACC1
+    name: Décor Store
+  - code: ACC2
+    name: Client B Fitness
+generator:
+  seed: 23
+  days: 90
+  weekday_multipliers: [1.0, 1.02, 1.03, 1.0, 0.97, 0.85, 0.80]
+  lag_profile: [0.70, 0.20, 0.07, 0.03]
+  profiles:
+    tiny:
+      base_impressions: 900
+      trend_pct_per_30d: 0
+      noise_cv: 0.15
+      base_ctr: 0.015
+      base_cpc: 7.0
+      cpc_noise_sd: 0.07
+      base_cvr: 0.04
+      avg_order_value: 1200
+      daily_budget: 300
+    small:
+      base_impressions: 1800
+      trend_pct_per_30d: 0
+      noise_cv: 0.12
+      base_ctr: 0.012
+      base_cpc: 6.0
+      cpc_noise_sd: 0.07
+      base_cvr: 0.05
+      avg_order_value: 1400
+      daily_budget: 450
+  accounts:
+    - code: ACC1
+      name: Décor Store
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: L-01, name: Search - Brand, profile: small}
+        - {code: L-02, name: Search - Niche, profile: tiny}
+        - {code: L-03, name: Display - Local, profile: tiny}
+    - code: ACC2
+      name: Client B Fitness
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: L-04, name: Search - Trials, profile: small}
+        - {code: L-05, name: Search - Classes, profile: tiny}
+        - {code: L-06, name: Search - Offers, profile: small}
+injected_anomalies:
+  - {id: L01, account: ACC1, campaign: L-01, type: budget_spike, start: 2026-02-12, params: {factor: 4.0}, expected_metrics: [cost, clicks, impressions], expected_severity: critical, note: Budget typo}
+  - {id: L02, account: ACC1, campaign: L-02, type: cpc_spike, start: 2026-02-25, params: {factor: 3.0}, expected_metrics: [cpc, cost], expected_severity: warning, note: Bid change}
+  - {id: L03, account: ACC2, campaign: L-04, type: zero_out, start: 2026-03-08, duration_days: 3, expected_metrics: [conversions], expected_severity: critical, note: Tag removed}
+  - {id: L04, account: ACC2, campaign: L-06, type: delivery_stop, start: 2026-03-20, params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions], expected_severity: critical, note: Campaign stopped}
+labels_file: ../labels/synthetic_small_v1.labels.csv

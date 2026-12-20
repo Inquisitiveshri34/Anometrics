@@ -1,0 +1,88 @@
+# Stress dataset. Immutable once results are published from it: any change means a new dataset_id.
+schema_version: 1
+dataset_id: synthetic_seasonal_v1
+title: Synthetic seasonal stress set v1
+description: 2 accounts, 6 campaigns, 90 days with strong weekend dips (-40%) and only 3 planted anomalies, measures false alarms from weekly seasonality.
+source: synthetic
+licence:
+  name: generated
+  url: null
+  allows_redistribution: true
+  notes: Created by `anometrics data generate`
+file:
+  path: ../raw/synthetic_seasonal_v1.csv
+  format: csv
+  delimiter: ","
+  encoding: utf-8
+  header: true
+checksum_sha256: "dbf6cfa9d6f9bcdd2f5772c9c7e1f31f112adc645ed3fcdea04e31be7a1c5cb0"
+date_range:
+  start: 2026-01-01
+  end: 2026-03-31
+timezone: Asia/Kolkata
+currency: INR
+money_unit: units
+column_map:
+  metric_date: date
+  account_external_id: account
+  campaign_external_id: campaign
+  campaign_name: campaign_name
+  campaign_status: campaign_status
+  impressions: impr
+  clicks: clicks
+  cost: spend
+  conversions: conv
+  conversion_value: revenue
+accounts:
+  - code: ACC1
+    name: Décor Store
+  - code: ACC2
+    name: Client B Fitness
+generator:
+  seed: 11
+  days: 90
+  weekday_multipliers: [1.0, 1.02, 1.03, 1.0, 0.95, 0.60, 0.60]
+  lag_profile: [0.70, 0.20, 0.07, 0.03]
+  profiles:
+    search_large:
+      base_impressions: 20000
+      trend_pct_per_30d: 2
+      noise_cv: 0.06
+      base_ctr: 0.03
+      base_cpc: 9.5
+      cpc_noise_sd: 0.07
+      base_cvr: 0.03
+      avg_order_value: 1800
+      daily_budget: 8000
+    search_mid:
+      base_impressions: 12000
+      trend_pct_per_30d: 0
+      noise_cv: 0.08
+      base_ctr: 0.035
+      base_cpc: 8.0
+      cpc_noise_sd: 0.07
+      base_cvr: 0.03
+      avg_order_value: 1500
+      daily_budget: 5000
+  accounts:
+    - code: ACC1
+      name: Décor Store
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: S-01, name: Search - Brand, profile: search_large}
+        - {code: S-02, name: Search - Generic, profile: search_mid}
+        - {code: S-03, name: Search - Categories, profile: search_large}
+    - code: ACC2
+      name: Client B Fitness
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: S-04, name: Search - Memberships, profile: search_large}
+        - {code: S-05, name: Search - Trials, profile: search_mid}
+        - {code: S-06, name: Search - Classes, profile: search_mid}
+injected_anomalies:
+  - {id: Z01, account: ACC1, campaign: S-01, type: budget_spike, start: 2026-02-10, params: {factor: 3.0}, expected_metrics: [cost, clicks, impressions], expected_severity: critical, note: Budget typo}
+  - {id: Z02, account: ACC2, campaign: S-04, type: zero_out, start: 2026-03-03, duration_days: 2, expected_metrics: [conversions], expected_severity: critical, note: Tag removed}
+  - {id: Z03, account: ACC2, campaign: S-06, type: delivery_stop, start: 2026-03-18, params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions], expected_severity: critical, note: Campaign stopped}
+labels_file: ../labels/synthetic_seasonal_v1.labels.csv
