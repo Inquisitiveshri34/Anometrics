@@ -5,8 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-21
+
 ### Added
 
+- API security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Cache-Control: no-store`, and `Strict-Transport-Security` when `ANOMETRICS_ENV=cloud`); CORS stays limited to `APP_BASE_URL`; tests that no response carries password or token hashes and that email recipients are masked
+- Keyboard-only, axe and 360 px phone E2E specs; Playwright reseeds before each browser and runs Chromium, Firefox and WebKit (`seed-1` → `chromium` → `seed-2` → `firefox` → `seed-3` → `webkit`)
+- Lighthouse CI (`frontend/lighthouserc.json`: performance ≥ 0.8, accessibility ≥ 0.95, scripts ≤ 500 kB) against the production web image, a Locust load test in `perf/`, and `pip-audit` and `npm audit` jobs in CI
+- `scripts/verify/all.sh` (release check), `scripts/build_traceability.py` and the generated traceability matrix
+- Final documentation: local setup, troubleshooting, user guide, FAQ, release test report, portfolio documents and the final README
 - Evaluation command, stress datasets and evaluation report: `anometrics evaluate --manifest PATH [--grid default|quick] [--out DIR]` replays a labelled dataset day by day for each settings point in a temporary database that is dropped afterwards (the main tables are untouched) and writes `results.csv`, `results.md` and a per-metric breakdown with dataset checksum and commit; `make eval`; datasets `synthetic_seasonal_v1`, `synthetic_small_v1` and `synthetic_shift_v1`; `make eval-variants` (C at threshold 3.0 and 3.5); `docs/evaluation/` with the experiment log and the report (targets not yet met, defaults unchanged, decisions D24 and D25, OD6 evidence)
 - Retention, failure alerts, budget and live demo data: `anometrics retention run [--as-of] [--dry-run]` (daily metrics 400 days, alerts and anomalies 730 days, job runs 90 days, login attempts 30 days, refresh tokens 30 days after expiry) that also runs as a child step of the Sunday pipeline run; a structured `pipeline_finished` log event (`run_id`, `status`, `duration_ms`, counts); JSON logs on standard output for every CLI command; rolling manifests (`date_range: {rolling_days: N, end: yesterday}`, `data generate|validate --today DATE`) and the `demo_live` dataset; `monitoring.sh` (log-based failure alert, uptime check on `/ready`) and `budget.sh` (50 / 90 / 100 % budget alerts); operations runbook and monitoring guide
 - Cloud Run deployment, scheduler and deploy workflow: multi-stage non-root production images, nginx with CSP, HSTS, `nosniff` and `Referrer-Policy` and SPA fallback, Cloud Run services and jobs, Cloud Scheduler at 06:30 IST, a Workload Identity (no key) deploy workflow that runs migrations first, `GET /ready` (database check, 503 `NOT_READY`), cloud settings guard rails (`JWT_SIGNING_KEY` of at least 32 characters, explicit `DATABASE_URL`), `CloudRunJobRunner` for the admin endpoints, new settings `GCP_PROJECT`, `GCP_REGION`, `CLOUD_RUN_PIPELINE_JOB`; OD1 (external managed PostgreSQL) and OD4 (nginx on Cloud Run) closed
@@ -24,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The note field of the status dialog receives keyboard focus when the dialog opens (the focus call ran before the dialog was rendered)
+- The alert list no longer shifts while loading (fixed column widths, reserved table height): Lighthouse layout shift on `/alerts` went from 0.754 to 0.197
 - A zero-conversion anomaly is no longer retracted two days later by the ordinary conversions z-score pass when the zero still holds (it was missed on seasonal and noisy data)
 - A pipeline or ingest that fails before it starts (missing or invalid dataset manifest, a source that cannot be built) is now recorded as a failed run with a readable error, so `/status` and the stale-data banner show it
 - Money in API responses no longer carries floating-point noise (KPI `change_abs` was `-18631.460000000006`): every money number (KPI cost and cost per conversion with their previous value and change, campaign table cost and CPA, series values and baseline band for money metrics, alert evidence for money metrics) is rounded to the currency's minor unit at the API boundary; equal amounts now read as "flat" (#14)
