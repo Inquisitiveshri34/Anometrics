@@ -4081,6 +4081,7 @@
     },
     "/api/v1/health": {
       "get": {
+        "description": "The process is up. Never touches the database.",
         "operationId": "health_api_v1_health_get",
         "responses": {
           "200": {
@@ -4500,6 +4501,32 @@
         "summary": "Mark Read",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/v1/ready": {
+      "get": {
+        "description": "The process can serve traffic: the database answers `SELECT 1`.",
+        "operationId": "ready_api_v1_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Ready Api V1 Ready Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "health"
         ]
       }
     },

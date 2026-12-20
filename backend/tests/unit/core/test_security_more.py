@@ -127,3 +127,17 @@ def test_default_lifetimes():
     settings = Settings(anometrics_env="local")
     assert (settings.access_token_minutes, settings.refresh_token_days) == (15, 7)
     assert settings.demo_password == "demo-password-123"
+
+
+def test_cloud_signing_key_must_be_long_enough():
+    with pytest.raises(ValueError, match="JWT_SIGNING_KEY"):
+        Settings(anometrics_env="cloud", jwt_signing_key="short")
+
+
+def test_cloud_engine_needs_an_explicit_database_url():
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        Settings(anometrics_env="cloud", jwt_signing_key="k" * 32).require_explicit_database_url()
+    Settings(
+        anometrics_env="cloud", jwt_signing_key="k" * 32, database_url="postgresql+psycopg://u@h/d"
+    ).require_explicit_database_url()
+    Settings(anometrics_env="local").require_explicit_database_url()
