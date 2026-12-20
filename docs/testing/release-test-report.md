@@ -46,6 +46,8 @@ The first run of WebKit natively on macOS had two failures with one cause, which
 
 **How WebKit is run locally (decision):** `scripts/verify/pr-26.sh` runs Chromium and Firefox natively and, on macOS, runs WebKit inside the official Playwright image (`mcr.microsoft.com/playwright:v<playwright version>-noble`, version read from `node_modules`) against the local compose stack via `scripts/e2e-webkit-docker.sh`, so it matches CI. In that container all 57 WebKit tests passed, including the two above. If the container cannot be used (exit code 3: image cannot be pulled, stack not running), the script prints a notice that WebKit was **not** run locally and relies on the CI e2e job. Locked tests are unchanged.
 
+**E2E data and repeats.** Two specs (E2E-04, E2E-12) each acknowledge one open critical alert, and `synthetic_mini` has only 5 at the default threshold, so `--repeat-each=3` on one seed ran out in the third repeat (3 failures on Firefox and on WebKit, same three tests). The E2E seed now replays `synthetic_mini_e2e` (13 open critical alerts) and fails if it has fewer than 7 (2 used per run × 3 repeats + 1). `make seed-demo` is unchanged.
+
 ## 4. Evaluation summary
 
 From [the evaluation report](../evaluation/evaluation-report.md), default settings (z-score, 14 days, threshold 3.5):

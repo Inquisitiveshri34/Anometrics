@@ -1,4 +1,6 @@
 # E2E-only variant of synthetic_mini: identical generator settings and the same four anomalies M01-M04, plus extras.
+# The extras are all older than M04 (2026-02-09) and avoid Campaign X (C1), so the newest critical alert
+# stays the one the specs open first, and the specs that mute a campaign do not touch Campaign X.
 schema_version: 1
 dataset_id: synthetic_mini_e2e
 title: Synthetic mini for the E2E suite (synthetic_mini plus extra critical anomalies)
@@ -15,7 +17,7 @@ file:
   delimiter: ","
   encoding: utf-8
   header: true
-checksum_sha256: "1968d7e99ae9b93fc37d9f609b8ccf0cd2d261dabc89edefc84ddfd883ea1f7c"
+checksum_sha256: "87da6b9cd929643b8799db6301da95a69f3dd4cc9b42ca49d69009bc22f8af84"
 date_range:
   start: 2026-01-01
   end: 2026-02-14
@@ -98,13 +100,13 @@ injected_anomalies:
   - {id: E02, account: ACC1, campaign: C5, type: budget_spike, start: 2026-02-06,
      params: {factor: 4.0}, expected_metrics: [cost, clicks, impressions],
      expected_severity: critical, note: E2E extra}
-  - {id: E03, account: ACC2, campaign: C6, type: budget_spike, start: 2026-02-11,
+  - {id: E03, account: ACC2, campaign: C6, type: budget_spike, start: 2026-02-07,
      params: {factor: 4.0}, expected_metrics: [cost, clicks, impressions],
      expected_severity: critical, note: E2E extra}
   - {id: E04, account: ACC2, campaign: C3, type: delivery_stop, start: 2026-01-20,
      params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
      expected_severity: critical, note: E2E extra}
-  - {id: E05, account: ACC1, campaign: C1, type: delivery_stop, start: 2026-02-11,
+  - {id: E05, account: ACC1, campaign: C2, type: delivery_stop, start: 2026-02-08,
      params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
      expected_severity: critical, note: E2E extra}
   - {id: E06, account: ACC2, campaign: C4, type: budget_spike, start: 2026-01-18,
