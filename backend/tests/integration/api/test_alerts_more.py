@@ -147,6 +147,8 @@ def test_detail_sorts_anomalies_by_status_severity_then_metric_order(seeded, sql
     """Issue #18: active first, critical → warning → info, then cost, conversions, clicks, ..."""
     alert = next(i for i in _all(seeded) if i["anomaly_count"] >= 1)
     source = sql("SELECT id FROM anomalies WHERE alert_id = :a LIMIT 1", a=alert["id"])[0]["id"]
+    # Keep only that one anomaly on the alert so every variant below has a free metric slot.
+    sql("DELETE FROM anomalies WHERE alert_id = :a AND id <> :src", a=alert["id"], src=source)
     # The seeded row becomes the last one expected (retracted, info), freeing its metric.
     sql(
         "UPDATE anomalies SET metric = 'cvr', severity = 'info', status = 'retracted' "

@@ -11,7 +11,13 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from anometrics.alerts.grouping import SEVERITY_RANK, headline_anomaly, max_severity, should_notify
+from anometrics.alerts.grouping import (
+    SEVERITY_RANK,
+    group_members,
+    headline_anomaly,
+    max_severity,
+    should_notify,
+)
 from anometrics.alerts.templates import context as tpl
 from anometrics.alerts.templates.render import render_alert
 from anometrics.detect.types import Direction, Metric, Rule, Severity
@@ -92,6 +98,11 @@ def is_campaign_muted(session: Session, campaign_id: uuid.UUID, at: datetime) ->
 
 
 def _load_active(session: Session, campaign_id: uuid.UUID, day: date) -> list[ActiveAnomaly]:
+    """The active anomalies that belong to the alert of this day (see `group_members`)."""
+    return group_members(_load_all_active(session, campaign_id, day))
+
+
+def _load_all_active(session: Session, campaign_id: uuid.UUID, day: date) -> list[ActiveAnomaly]:
     rows = session.execute(
         text(
             "SELECT id, metric, severity, direction, rule, observed, baseline, ratio, alert_id, "
@@ -260,7 +271,13 @@ def sync_alert(
     changed writes nothing. `at` is the simulated time of a replay (`--as-of`); without it the
     database clock stamps everything.
     """
-    active = _load_active(session, campaign.id, metric_date)
+    everything = _load_all_active(session, campaign.id, metric_date)
+    active = group_members(everything)
+    left_out = [a.id for a in everything if a not in active and a.alert_id is not None]
+    if left_out:  # ratio evidence whose anchor went away no longer belongs to the alert
+        session.execute(
+            text("UPDATE anomalies SET alert_id = NULL WHERE id = ANY(:ids)"), {"ids": left_out}
+        )
     existing = session.execute(
         text(
             "SELECT id, severity, status FROM alerts "
