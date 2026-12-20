@@ -65,6 +65,12 @@ const DATE_DEBOUNCE_MS = 300;
       flex-direction: column;
       gap: var(--space-1);
     }
+    /* Fixed widths: the account list arrives late and must not resize the controls. */
+    .field select,
+    .field input {
+      box-sizing: border-box;
+      width: 9.5rem;
+    }
   `,
 })
 export class AlertFilters {

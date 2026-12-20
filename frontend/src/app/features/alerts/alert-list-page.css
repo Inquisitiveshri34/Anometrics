@@ -25,8 +25,11 @@ th:nth-child(7) {
   width: 8rem;
 }
 .scroll {
-  /* Keeps the pager in place while the list loads. */
+  /* Keeps the pager below the first screen while the list loads, so it does not jump. */
   min-height: 24rem;
+}
+.scroll.loading {
+  min-height: 50rem;
 }
 th,
 td {

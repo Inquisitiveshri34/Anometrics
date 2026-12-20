@@ -12,7 +12,7 @@ Run on a developer machine (macOS, Apple silicon, Docker Compose stack, dev web 
 | `make lint` | ruff, mypy, import-linter, ESLint, Prettier clean | Pass |
 | E2E, Chromium | 57 passed, 0 failed | Pass |
 | E2E, Firefox | 57 passed, 0 failed | Pass |
-| E2E, WebKit (macOS host) | 55 passed, **2 failed** (see §3) | **Open** |
+| E2E, WebKit (Linux container, see §3) | 57 passed (native macOS WebKit: 2 environment failures, §3) | Pass |
 | Lighthouse CI (production web image) | see §2 | Pass |
 | Load test (local) | p95 ≤ 24 ms for the three endpoints | Pass (local only) |
 | Load test (Cloud Run) | to record | Open |
@@ -24,25 +24,27 @@ Run on a developer machine (macOS, Apple silicon, Docker Compose stack, dev web 
 | NFR | Target | Evidence | Status |
 | --- | --- | --- | --- |
 | NFR-03 Security | No secrets in repo/logs; authenticated routes; OWASP-aligned | `test_pr26_security.py` (headers, CORS, no hashes or tokens, masked recipients); audits above; `.env` and raw data not committed (checked by `all.sh`) | Pass |
-| NFR-06 Performance | API p95 ≤ 800 ms; page interactive ≤ 3 s | Locust, 10 users, 40 s, local stack, 328 requests, 0 failures: `kpis` p95 18 ms, `series` p95 24 ms, `alerts` p95 17 ms. Lighthouse, production image: `/overview` performance 0.93, `/alerts` 0.91; time to interactive about 1.3 to 1.4 s on the first run | Pass locally; deployed run to record |
+| NFR-06 Performance | API p95 ≤ 800 ms; page interactive ≤ 3 s | Locust, 10 users, 40 s, local stack, 328 requests, 0 failures: `kpis` p95 18 ms, `series` p95 24 ms, `alerts` p95 17 ms. Lighthouse, production image: `/overview` performance 1.0, `/alerts` 1.0 (three identical runs); layout shift 0.027 and 0.025 | Pass locally; deployed run to record |
 | NFR-08 Portability | One-command local start; same images locally and in cloud | `make up`, production images build in `all.sh` | Pass |
-| NFR-10 Accessibility | WCAG 2.2 AA for core pages | axe (WCAG 2.0/2.1 A and AA tags, serious and critical) clean on Overview, Alerts, Settings, Jobs, alert detail, campaign page with chart table, login; keyboard-only E2E for acknowledging an alert and for the chart table; Lighthouse accessibility 0.98 (`/overview`) and 1.0 (`/alerts`) | Pass on Chromium and Firefox; keyboard alert test open on WebKit/macOS (§3). Screen-reader spot check is manual |
-| NFR-14 Compatibility | Latest Chrome, Edge, Firefox, Safari; 360 px+ | E2E on Chromium and Firefox (all pass) and WebKit (2 failures, §3); 360 px specs pass on all three; no horizontal page overflow on alert detail or overview | Partly open |
+| NFR-10 Accessibility | WCAG 2.2 AA for core pages | axe (WCAG 2.0/2.1 A and AA tags, serious and critical) clean on Overview, Alerts, Settings, Jobs, alert detail, campaign page with chart table, login; keyboard-only E2E for acknowledging an alert and for the chart table; Lighthouse accessibility 0.98 (`/overview`) and 1.0 (`/alerts`) | Pass on all three engines. Screen-reader spot check is manual |
+| NFR-14 Compatibility | Latest Chrome, Edge, Firefox, Safari; 360 px+ | E2E on Chromium and Firefox (all pass) and WebKit (Linux container, §3); 360 px specs pass on all three; no horizontal page overflow on alert detail or overview | Pass |
 | NFR-16 Privacy | Only aggregated campaign metrics | No end-user fields in the schema; responses checked for hashes and tokens | Pass |
 
-Lighthouse thresholds: performance ≥ 0.8, accessibility ≥ 0.95, scripts ≤ 500 kB. One run per page (single-run scores vary by a few points). The first run found a layout shift of 0.754 on `/alerts` (performance 0.76, below the threshold); fixed by fixed column widths and a reserved table height (now 0.197 and 0.91).
+Lighthouse thresholds: performance ≥ 0.8, accessibility ≥ 0.95, scripts ≤ 500 kB. One run per page (single-run scores vary by a few points). The first run found a layout shift of 0.754 on `/alerts` (performance 0.76, below the threshold); fixed by fixed column widths, fixed filter and account-switcher widths and a reserved table height while loading (now 0.025 and 1.0; also reserved widths for the account switcher and filters).
 
 ## 3. E2E matrix
 
 | Spec group | Chromium | Firefox | WebKit |
 | --- | --- | --- | --- |
 | Shell, auth, overview, campaign, alerts, workflow, settings, status, email, toasts | Pass | Pass | Pass, except the skip link |
-| Skip link (`shell.spec.ts`) | Pass | Pass | **Fail on macOS** |
-| Keyboard acknowledge (`accessibility.spec.ts`, E2E-12) | Pass | Pass | **Fail on macOS** |
+| Skip link (`shell.spec.ts`) | Pass | Pass | Pass (Linux container) |
+| Keyboard acknowledge (`accessibility.spec.ts`, E2E-12) | Pass | Pass | Pass (Linux container) |
 | Chart table toggle, axe, login accessibility | Pass | Pass | Pass |
 | 360 px phone (`mobile.spec.ts`, E2E-14) | Pass | Pass | Pass |
 
-The two WebKit failures have one cause and are not an application fault: on macOS, WebKit's **Tab key does not move focus to links or buttons** (only text fields); Option+Tab does. Measured with a three-element page (link, button, input) in Playwright WebKit on macOS: `Tab` gave `input, BODY, input`; `Alt+Tab` gave `link, button, input`. The locked tests press plain Tab and wait for a link (`alert-link`, `skip-link`). On Linux WebKit, which CI uses, Tab reaches links. **Decision needed from the owner** (locked tests cannot be changed by the implementer): run WebKit only on Linux/CI, or change the two tests to use `Alt+Tab` on macOS WebKit.
+The first run of WebKit natively on macOS had two failures with one cause, which is not an application fault: on macOS, WebKit's **Tab key does not move focus to links or buttons** (only text fields); Option+Tab does. Measured on a link, a button and an input: `Tab` gave `input, BODY, input`, `Alt+Tab` gave `link, button, input`. The locked tests press plain Tab, and CI runs WebKit on Linux, where Tab reaches links.
+
+**How WebKit is run locally (decision):** `scripts/verify/pr-26.sh` runs Chromium and Firefox natively and, on macOS, runs WebKit inside the official Playwright image (`mcr.microsoft.com/playwright:v<playwright version>-noble`, version read from `node_modules`) against the local compose stack via `scripts/e2e-webkit-docker.sh`, so it matches CI. In that container all 57 WebKit tests passed, including the two above. If the container cannot be used (exit code 3: image cannot be pulled, stack not running), the script prints a notice that WebKit was **not** run locally and relies on the CI e2e job. Locked tests are unchanged.
 
 ## 4. Evaluation summary
 
@@ -67,4 +69,4 @@ The 70% precision target is not met; the report explains the trade-offs.
 
 ## 6. Open defects
 
-No S1 or S2 defects are known. Open items: the two WebKit/macOS test-environment failures (§3), the deployed load test and the screen-reader check (manual).
+No S1 or S2 defects are known. Open items (manual): the deployed load test and the screen-reader check.

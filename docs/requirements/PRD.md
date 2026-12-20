@@ -164,7 +164,7 @@ All targets are **provisional** and will be confirmed after the first evaluation
 v1 is released when **all** are true:
 
 - [x] 1. All **P0** and **P1** functional requirements pass their acceptance criteria. Evidence: [traceability matrix](traceability-matrix.md); 21 backend acceptance files and the E2E specs pass ([release test report](../testing/release-test-report.md) §1).
-- [ ] 2. All **P0** and **P1** non-functional requirements meet their targets or have a recorded, accepted exception in the decision log. Evidence: [release test report](../testing/release-test-report.md) §2. **Open:** NFR-14 on WebKit (two locked tests fail on macOS only, §3) and the deployed load test.
+- [ ] 2. All **P0** and **P1** non-functional requirements meet their targets or have a recorded, accepted exception in the decision log. Evidence: [release test report](../testing/release-test-report.md) §2. **Open:** the deployed load test (local p95 ≤ 24 ms is recorded).
 - [x] 3. The evaluation report is written from real runs, and default settings are chosen from it. Evidence: [evaluation report](../evaluation/evaluation-report.md), decisions D24 to D26. The precision target was not met; this is recorded there.
 - [x] 4. No open critical or high security findings. Evidence: `pip-audit` clean, `npm audit --audit-level=high` clean, `test_pr26_security.py`.
 - [ ] 5. Deployment on Cloud Run works end to end: scheduled ingest → detect → in-app + email alert → dashboard. **Open:** needs the owner's cloud deploy ([deployment guide](../deployment/deployment-guide.md)); record the result in the release test report.

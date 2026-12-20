@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - API security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Cache-Control: no-store`, and `Strict-Transport-Security` when `ANOMETRICS_ENV=cloud`); CORS stays limited to `APP_BASE_URL`; tests that no response carries password or token hashes and that email recipients are masked
 - Keyboard-only, axe and 360 px phone E2E specs; Playwright reseeds before each browser and runs Chromium, Firefox and WebKit (`seed-1` → `chromium` → `seed-2` → `firefox` → `seed-3` → `webkit`)
 - Lighthouse CI (`frontend/lighthouserc.json`: performance ≥ 0.8, accessibility ≥ 0.95, scripts ≤ 500 kB) against the production web image, a Locust load test in `perf/`, and `pip-audit` and `npm audit` jobs in CI
+- `scripts/e2e-webkit-docker.sh`: on macOS, `pr-26.sh` runs the WebKit E2E project in the official Playwright Linux image (macOS WebKit does not Tab to links); Chromium and Firefox run natively
 - `scripts/verify/all.sh` (release check), `scripts/build_traceability.py` and the generated traceability matrix
 - Final documentation: local setup, troubleshooting, user guide, FAQ, release test report, portfolio documents and the final README
 - Evaluation command, stress datasets and evaluation report: `anometrics evaluate --manifest PATH [--grid default|quick] [--out DIR]` replays a labelled dataset day by day for each settings point in a temporary database that is dropped afterwards (the main tables are untouched) and writes `results.csv`, `results.md` and a per-metric breakdown with dataset checksum and commit; `make eval`; datasets `synthetic_seasonal_v1`, `synthetic_small_v1` and `synthetic_shift_v1`; `make eval-variants` (C at threshold 3.0 and 3.5); `docs/evaluation/` with the experiment log and the report (targets not yet met, defaults unchanged, decisions D24 and D25, OD6 evidence)
@@ -32,7 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - The note field of the status dialog receives keyboard focus when the dialog opens (the focus call ran before the dialog was rendered)
-- The alert list no longer shifts while loading (fixed column widths, reserved table height): Lighthouse layout shift on `/alerts` went from 0.754 to 0.197
+- The alert list no longer shifts while loading (fixed column widths, reserved table height): Lighthouse layout shift on `/alerts` went from 0.754 to 0.025 (fixed filter and account-switcher widths, reserved height while the list loads)
 - A zero-conversion anomaly is no longer retracted two days later by the ordinary conversions z-score pass when the zero still holds (it was missed on seasonal and noisy data)
 - A pipeline or ingest that fails before it starts (missing or invalid dataset manifest, a source that cannot be built) is now recorded as a failed run with a readable error, so `/status` and the stale-data banner show it
 - Money in API responses no longer carries floating-point noise (KPI `change_abs` was `-18631.460000000006`): every money number (KPI cost and cost per conversion with their previous value and change, campaign table cost and CPA, series values and baseline band for money metrics, alert evidence for money metrics) is rounded to the currency's minor unit at the API boundary; equal amounts now read as "flat" (#14)
