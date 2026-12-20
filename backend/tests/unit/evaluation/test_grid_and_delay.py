@@ -26,7 +26,7 @@ def test_default_grid_has_36_distinct_points():
 
 def test_quick_grid_is_the_documented_defaults():
     assert build_grid("quick") == [DEFAULTS]
-    assert (DEFAULTS.method, DEFAULTS.window_days, DEFAULTS.threshold) == ("zscore", 14, 3.0)
+    assert (DEFAULTS.method, DEFAULTS.window_days, DEFAULTS.threshold) == ("zscore", 14, 3.5)
     assert DEFAULTS.zero_conv_min_baseline == 3
 
 

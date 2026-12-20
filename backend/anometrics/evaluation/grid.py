@@ -20,7 +20,7 @@ class GridPoint:
     label: str = ""
 
 
-DEFAULTS = GridPoint("zscore", 14, 3.0, 3)
+DEFAULTS = GridPoint("zscore", 14, 3.5, 3)
 # Ratio metrics (cpa, cvr) are evidence only in the real alert code (D26), so every point is "C".
 VARIANTS = (
     GridPoint("zscore", 14, 3.0, 3, "C@3.0"),
