@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { JobRun } from '../../core/api/api-client';
-import { JobsPage, summarise } from './jobs-page';
+import { JobsPage, emptyChildrenMessage, summarise } from './jobs-page';
 
 function run(over: Partial<JobRun>): JobRun {
   return {
@@ -96,6 +96,24 @@ describe('JobsPage', () => {
     expect(all('job-expand')[0].getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('says a failed run with nothing below it failed before reaching any account', () => {
+    const { fixture, http, all } = setup();
+    http
+      .expectOne((r) => r.url === '/api/v1/job-runs')
+      .flush({ items: [FAILED, run({ id: 'r3' })], page: 1, page_size: 30, total: 2 });
+    fixture.detectChanges();
+
+    all('job-expand')[0].click();
+    http.expectOne('/api/v1/job-runs/r2').flush({ ...FAILED, children: [] });
+    all('job-expand')[1].click();
+    http.expectOne('/api/v1/job-runs/r3').flush({ ...run({ id: 'r3' }), children: [] });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('This run failed before it reached any account.');
+    expect(text).toContain('No runs below this one.');
+  });
+
   it('tells the user when the runs cannot be loaded', () => {
     const { fixture, http, root } = setup();
     http
@@ -106,7 +124,26 @@ describe('JobsPage', () => {
   });
 });
 
+describe('emptyChildrenMessage', () => {
+  it('only blames the start of the run when it failed', () => {
+    expect(emptyChildrenMessage(FAILED)).toBe('This run failed before it reached any account.');
+    expect(emptyChildrenMessage(run({ status: 'succeeded' }))).toBe('No runs below this one.');
+    expect(emptyChildrenMessage(run({ status: 'running' }))).toBe('No runs below this one.');
+  });
+});
+
 describe('summarise', () => {
+  it('pluralises counts', () => {
+    const one = { anomalies_created: 1, alerts_created: 1 };
+    expect(summarise(run({ job_type: 'detect', ...one }))).toBe('1 new anomaly, 1 alert');
+    expect(summarise(run({ job_type: 'pipeline', anomalies_created: 0, alerts_created: 2 }))).toBe(
+      '0 new anomalies, 2 alerts',
+    );
+    expect(summarise(run({ job_type: 'ingest', rows_upserted: 1, rows_filled: 0 }))).toBe(
+      '1 row changed, 0 filled',
+    );
+  });
+
   it('describes each job type by what it did', () => {
     expect(summarise(run({ job_type: 'ingest', rows_upserted: 5, rows_filled: 2 }))).toBe(
       '5 rows changed, 2 filled',

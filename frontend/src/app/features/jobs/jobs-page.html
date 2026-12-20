@@ -79,7 +79,7 @@
               } @else if (open.runs.length === 0) {
                 <tr class="child">
                   <td></td>
-                  <td colspan="7">No runs below this one.</td>
+                  <td colspan="7">{{ emptyChildrenMessage(run) }}</td>
                 </tr>
               } @else {
                 @for (child of open.runs; track child.id) {

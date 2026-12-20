@@ -16,23 +16,33 @@ export function formatWhen(timestamp: string | null): string {
   return timestamp ? WHEN.format(new Date(timestamp)) : '—';
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function outcome(run: JobRun): string {
+  return `${plural(run.anomalies_created, 'new anomaly', 'new anomalies')}, ${plural(run.alerts_created, 'alert', 'alerts')}`;
+}
+
 /** One short line of what a run did, by job type. */
 export function summarise(run: JobRun): string {
   switch (run.job_type) {
     case 'ingest':
-      return `${run.rows_upserted} rows changed, ${run.rows_filled} filled`;
-    case 'detect':
-      return `${run.anomalies_created} new anomalies, ${run.alerts_created} alerts`;
+      return `${plural(run.rows_upserted, 'row', 'rows')} changed, ${run.rows_filled} filled`;
     case 'notify':
       return `${run.notifications_sent} sent, ${run.notifications_failed} failed`;
     case 'backfill':
-      return (
-        `${run.anomalies_created} new anomalies, ${run.alerts_created} alerts` +
-        (run.details?.['dry_run'] ? ' (dry run)' : '')
-      );
+      return outcome(run) + (run.details?.['dry_run'] ? ' (dry run)' : '');
     default:
-      return `${run.anomalies_created} new anomalies, ${run.alerts_created} alerts`;
+      return outcome(run);
   }
+}
+
+/** What to say when an expanded run has nothing below it. */
+export function emptyChildrenMessage(run: JobRun): string {
+  return run.status === 'failed'
+    ? 'This run failed before it reached any account.'
+    : 'No runs below this one.';
 }
 
 @Component({
@@ -53,6 +63,7 @@ export class JobsPage implements OnInit {
   protected readonly runLimit = RUN_LIMIT;
   protected readonly formatWhen = formatWhen;
   protected readonly summarise = summarise;
+  protected readonly emptyChildrenMessage = emptyChildrenMessage;
 
   ngOnInit(): void {
     this.api.getJobRuns({ page_size: RUN_LIMIT }).subscribe({
