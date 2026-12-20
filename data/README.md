@@ -8,6 +8,9 @@ Raw data files are never committed. Dataset manifests, ground-truth labels and t
 | --- | --- | --- |
 | `synthetic_mini` | CI regression tests and the E2E / demo seed | 2 accounts, 6 campaigns, 45 days (270 rows), 4 planted anomalies |
 | `synthetic_v1` | Main evaluation and demo set | 3 accounts, 12 campaigns, 120 days (1,440 rows), 15 planted anomalies covering all 9 types |
+| `synthetic_seasonal_v1` | Stress test: strong weekend dips (-40%), few anomalies, so it measures false alarms | 2 accounts, 6 campaigns, 90 days, 3 anomalies |
+| `synthetic_small_v1` | Stress test: low volume (5-30 clicks a day), so it checks the minimum-volume rules | 2 accounts, 6 campaigns, 90 days, 4 anomalies |
+| `synthetic_shift_v1` | Stress test: planned budget changes that persist, so it checks the exclusion cap and fade-out | 2 accounts, 6 campaigns, 90 days, 4 anomalies |
 
 Layout: `manifests/*.yaml` (committed), `labels/*.labels.csv` (committed for synthetic sets), `raw/*.csv` (git-ignored, regenerated). Format: [dataset-manifest-spec](../docs/data/dataset-manifest-spec.md).
 

@@ -8,7 +8,7 @@ from tests.helpers.mini import prepare_mini
 pytestmark = pytest.mark.integration
 
 DEFAULTS = {
-    "method": "zscore", "window_days": 14, "threshold": 3.0, "min_history_days": 7,
+    "method": "zscore", "window_days": 14, "threshold": 3.5, "min_history_days": 7,
     "lookback_days": 3, "conversion_lag_days": 2,
     "min_volume": {"impressions_for_ctr": 500, "clicks_for_cpc": 20, "clicks_for_cvr": 30,
                    "conversions": 2, "cost": 1.0},
@@ -69,7 +69,7 @@ def test_invalid_recipient_email(account, api):
 
 
 def test_history_records_each_changed_field(account, api):
-    _put(api, account["id"], method="mad", threshold=3.5)
+    _put(api, account["id"], method="mad", threshold=3.0)
     items = api.get(f"/accounts/{account['id']}/settings/history").json()["items"]
     changed = {i["field"]: i for i in items}
     assert set(changed) == {"method", "threshold"}

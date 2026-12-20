@@ -61,7 +61,7 @@ class DayRow:
 class DetectionSettings:
     method: Method = Method.ZSCORE
     window_days: int = 14
-    threshold: float = 3.0
+    threshold: float = 3.5
     min_history_days: int = 7
     conversion_lag_days: int = 2
     min_impressions_ctr: float = 500

@@ -23,6 +23,14 @@ METRIC_PRIORITY: tuple[Metric, ...] = (
 _PRIORITY_RANK = {metric: i for i, metric in enumerate(METRIC_PRIORITY)}
 
 
+# Ratio metrics (D26, OD6): CPA and CVR amplify count noise, so they never open an alert, set its
+# severity or lead its headline. They are kept as evidence, and only behind one of these anchors.
+RATIO_METRICS: frozenset[Metric] = frozenset({Metric.CPA, Metric.CVR})
+ANCHOR_METRICS: frozenset[Metric] = frozenset(
+    {Metric.COST, Metric.CLICKS, Metric.IMPRESSIONS, Metric.CONVERSIONS}
+)
+
+
 class Flagged(Protocol):
     """Anything that carries a metric and a severity (an anomaly or a stored anomaly row)."""
 
@@ -33,18 +41,38 @@ class Flagged(Protocol):
     def severity(self) -> Severity: ...
 
 
+def group_members[T: Flagged](items: Sequence[T]) -> list[T]:
+    """The anomalies that belong to the alert of a campaign-day; empty when there is no alert.
+
+    Anything but CPA and CVR can open an alert. CPA and CVR join it only as evidence, and only when
+    cost, clicks, impressions or conversions of the same day is anomalous too.
+    """
+    driving = [item for item in items if item.metric not in RATIO_METRICS]
+    if not driving:
+        return []
+    anchored = any(item.metric in ANCHOR_METRICS for item in items)
+    return [item for item in items if anchored or item.metric not in RATIO_METRICS]
+
+
+def _drivers[T: Flagged](items: Sequence[T]) -> Sequence[T]:
+    """The items allowed to set severity and the headline (never CPA or CVR evidence)."""
+    return [item for item in items if item.metric not in RATIO_METRICS] or items
+
+
 def max_severity(items: Sequence[Flagged]) -> Severity:
-    """The highest severity among `items` (at least one is required)."""
+    """The highest severity among `items` (at least one is required); CPA/CVR never raise it."""
     if not items:
         raise ValueError("no anomalies to group")
-    return max((item.severity for item in items), key=SEVERITY_RANK.__getitem__)
+    return max((item.severity for item in _drivers(items)), key=SEVERITY_RANK.__getitem__)
 
 
 def headline_anomaly[T: Flagged](items: Sequence[T]) -> T:
     """Pick the anomaly that leads the alert: highest severity, then metric priority."""
     if not items:
         raise ValueError("no anomalies to group")
-    return min(items, key=lambda a: (-SEVERITY_RANK[a.severity], _PRIORITY_RANK[a.metric]))
+    return min(
+        _drivers(items), key=lambda a: (-SEVERITY_RANK[a.severity], _PRIORITY_RANK[a.metric])
+    )
 
 
 def should_notify(previous_severity: Severity | None, new_severity: Severity) -> bool:

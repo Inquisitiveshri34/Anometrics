@@ -1,0 +1,8 @@
+anomaly_id,account,campaign,metric,type,start_date,end_date,expected_severity
+Z01,ACC1,S-01,cost,budget_spike,2026-02-10,2026-02-10,critical
+Z01,ACC1,S-01,clicks,budget_spike,2026-02-10,2026-02-10,critical
+Z01,ACC1,S-01,impressions,budget_spike,2026-02-10,2026-02-10,critical
+Z02,ACC2,S-04,conversions,zero_out,2026-03-03,2026-03-04,critical
+Z03,ACC2,S-06,cost,delivery_stop,2026-03-18,2026-03-18,critical
+Z03,ACC2,S-06,clicks,delivery_stop,2026-03-18,2026-03-18,critical
+Z03,ACC2,S-06,impressions,delivery_stop,2026-03-18,2026-03-18,critical

@@ -151,7 +151,7 @@ def test_score_campaign_finds_spend_spike_with_all_fields():
     cost = next(a for a in result.anomalies if a.metric is Metric.COST)
     assert cost.day == spike_day and cost.direction is Direction.SPIKE
     assert cost.severity is Severity.CRITICAL and cost.rule is Rule.ZSCORE
-    assert cost.baseline_days == 14 and cost.threshold == 3.0
+    assert cost.baseline_days == 14 and cost.threshold == 3.5
     assert cost.window_end == spike_day - timedelta(days=1)
     assert cost.window_start == spike_day - timedelta(days=14)
     assert cost.ratio == pytest.approx(3.5, rel=0.1)

@@ -88,7 +88,7 @@ def test_downgrade_removes_retention_runs_first_and_upgrade_restores(
         "('retention','manual','succeeded', now()), ('ingest','manual','succeeded', now())"
     )
     try:
-        command.downgrade(config, "-1")
+        command.downgrade(config, "20270115_0005_alerts")
         assert "deleted 1 'retention' row(s)" in capsys.readouterr().out
         assert [r["job_type"] for r in sql("SELECT job_type FROM job_runs")] == ["ingest"]
         with pytest.raises(IntegrityError):

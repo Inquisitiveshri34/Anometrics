@@ -1,0 +1,16 @@
+variant,dataset_id,method,window_days,threshold,zero_conv_min_baseline,metric,detections,true_positives,precision,severity_checked,severity_agreement
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,clicks,2,2,1.0000,2,1.0000
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,conversions,9,2,0.2222,2,1.0000
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,cost,2,2,1.0000,2,1.0000
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,cpa,1,0,0.0000,0,
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,cpc,6,0,0.0000,0,
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,ctr,6,0,0.0000,0,
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,cvr,4,0,0.0000,0,
+C@3.0,synthetic_seasonal_v1,zscore,14,3.0,3,impressions,2,2,1.0000,2,1.0000
+C@3.5,synthetic_seasonal_v1,zscore,14,3.5,3,clicks,2,2,1.0000,2,1.0000
+C@3.5,synthetic_seasonal_v1,zscore,14,3.5,3,conversions,4,2,0.5000,2,1.0000
+C@3.5,synthetic_seasonal_v1,zscore,14,3.5,3,cost,2,2,1.0000,2,1.0000
+C@3.5,synthetic_seasonal_v1,zscore,14,3.5,3,cpc,2,0,0.0000,0,
+C@3.5,synthetic_seasonal_v1,zscore,14,3.5,3,ctr,2,0,0.0000,0,
+C@3.5,synthetic_seasonal_v1,zscore,14,3.5,3,cvr,2,0,0.0000,0,
+C@3.5,synthetic_seasonal_v1,zscore,14,3.5,3,impressions,2,2,1.0000,2,1.0000

@@ -1,0 +1,16 @@
+variant,dataset_id,method,window_days,threshold,zero_conv_min_baseline,metric,detections,true_positives,precision,severity_checked,severity_agreement
+A,synthetic_small_v1,zscore,14,3.0,3,clicks,14,2,0.1429,2,1.0000
+A,synthetic_small_v1,zscore,14,3.0,3,cost,10,3,0.3000,3,0.6667
+A,synthetic_small_v1,zscore,14,3.0,3,cpc,4,0,0.0000,0,
+A,synthetic_small_v1,zscore,14,3.0,3,ctr,11,0,0.0000,0,
+A,synthetic_small_v1,zscore,14,3.0,3,impressions,10,2,0.2000,2,1.0000
+B,synthetic_small_v1,zscore,14,3.5,3,clicks,6,2,0.3333,2,1.0000
+B,synthetic_small_v1,zscore,14,3.5,3,cost,3,3,1.0000,3,0.6667
+B,synthetic_small_v1,zscore,14,3.5,3,cpc,1,0,0.0000,0,
+B,synthetic_small_v1,zscore,14,3.5,3,ctr,4,0,0.0000,0,
+B,synthetic_small_v1,zscore,14,3.5,3,impressions,5,2,0.4000,2,1.0000
+C,synthetic_small_v1,zscore,14,3.5,3,clicks,6,2,0.3333,2,1.0000
+C,synthetic_small_v1,zscore,14,3.5,3,cost,3,3,1.0000,3,0.6667
+C,synthetic_small_v1,zscore,14,3.5,3,cpc,1,0,0.0000,0,
+C,synthetic_small_v1,zscore,14,3.5,3,ctr,4,0,0.0000,0,
+C,synthetic_small_v1,zscore,14,3.5,3,impressions,5,2,0.4000,2,1.0000

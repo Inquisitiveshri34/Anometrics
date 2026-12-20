@@ -227,3 +227,57 @@ def test_alert_regrouping_events_and_notification_decisions(db, sql):
     assert sql("SELECT status FROM alerts")[0]["status"] == "open"
     assert events()[-2:] == ["status_changed", "anomaly_added"]
     assert sql("SELECT count(*) AS n FROM alerts")[0]["n"] == 1
+
+
+def test_ratio_metrics_are_evidence_only_in_real_alerts(db, sql):
+    """D26 / OD6: CPA and CVR never open an alert, raise its severity or notify on their own."""
+    account = sql(
+        "INSERT INTO accounts (source, external_id, name, currency_code, time_zone) "
+        "VALUES ('dataset', 'A', 'Acc', 'INR', 'Asia/Kolkata') RETURNING id"
+    )[0]["id"]
+    campaign_id = sql(
+        "INSERT INTO campaigns (account_id, external_id, name, status, first_active_date) "
+        "VALUES (:a, 'C', 'Campaign X', 'ENABLED', :d) RETURNING id",
+        a=account,
+        d=START,
+    )[0]["id"]
+    campaign = CampaignRecord(campaign_id, account, "Campaign X", "ENABLED", None, START)
+
+    def step(*anomalies: Anomaly, retract: tuple[Metric, ...] = ()):
+        with Session(db) as session:
+            run = jobs_repo.create_run(
+                session, job_type="detect", trigger="manual", started_at=datetime.now(UTC)
+            )
+            changed = set()
+            for anomaly in anomalies:
+                stored = anomalies_repo.upsert_anomaly(session, campaign_id, anomaly, run)
+                if stored.created or stored.reactivated:
+                    changed.add(stored.id)
+            for metric in retract:
+                anomalies_repo.retract(session, campaign_id, metric, SPIKE, run)
+            result = alerts_repo.sync_alert(
+                session, campaign, SPIKE, changed_anomaly_ids=changed, muted_now=False
+            )
+            session.commit()
+            return result
+
+    # CPA-only day: the anomaly is stored, but there is no alert and nothing to notify
+    alone = step(_anomaly(Metric.CPA, Severity.CRITICAL))
+    assert alone.alert_id is None and not alone.created and not alone.needs_notification
+    assert sql("SELECT count(*) AS n FROM alerts")[0]["n"] == 0
+    assert sql("SELECT count(*) AS n FROM anomalies WHERE status = 'active'")[0]["n"] == 1
+
+    # cost (warning) + the stored CPA (critical) on the same day: one alert showing both,
+    # and the critical CPA does not raise its severity
+    both = step(_anomaly(Metric.CPA, Severity.CRITICAL), _anomaly(Metric.COST, Severity.WARNING))
+    assert both.created and both.severity is Severity.WARNING and both.needs_notification
+    alert = sql("SELECT severity, headline_metric FROM alerts")[0]
+    assert (alert["severity"], alert["headline_metric"]) == ("warning", "cost")
+    assert sql("SELECT count(*) AS n FROM anomalies WHERE alert_id IS NOT NULL")[0]["n"] == 2
+
+    # the anchor goes away: the alert is retracted and the CPA is detached again
+    gone = step(_anomaly(Metric.CPA, Severity.CRITICAL), retract=(Metric.COST,))
+    assert gone.retracted and not gone.needs_notification
+    assert sql("SELECT status FROM alerts")[0]["status"] == "retracted"
+    attached = sql("SELECT metric FROM anomalies WHERE alert_id IS NOT NULL AND status = 'active'")
+    assert attached == []

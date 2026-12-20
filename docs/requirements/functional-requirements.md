@@ -21,7 +21,7 @@
   - **P2** — nice to have in v1; can move to v1.1 without failing the project.
 - **Verification**: **U** unit test · **I** integration test · **E** end-to-end test · **M** manual check / demo · **EV** evaluation run.
 - IDs never change. A removed requirement is marked *Withdrawn*, not deleted.
-- Defaults in this document (window 14, threshold 3, lookback 3 days, etc.) are **configurable**; see FR-16 and [configuration in the decision log](../planning/decision-log.md).
+- Defaults in this document (window 14, threshold 3.5, lookback 3 days, etc.) are **configurable**; see FR-16 and [configuration in the decision log](../planning/decision-log.md).
 
 ## 2. Requirements summary
 
@@ -156,7 +156,7 @@ Totals: **P0 = 13** (FR-10 counted once), **P1 = 11**, **P2 = 2**.
 **Verification.** U (formulas, window selection, property tests), EV. **Stories:** US-10.
 
 #### FR-08 — Flagging rule with minimum volume · P0
-**Statement.** A metric on a target date shall be flagged as an anomaly when **|z| ≥ threshold** (default 3.0) **and** the campaign passes the metric's minimum-volume rule.
+**Statement.** A metric on a target date shall be flagged as an anomaly when **|z| ≥ threshold** (default 3.5) **and** the campaign passes the metric's minimum-volume rule.
 
 **Default minimum-volume rules** (configurable)
 
@@ -207,7 +207,7 @@ Skipped metrics are recorded with reason `LOW_VOLUME` in the detection run summa
 **Verification.** U (state machine), I. **Stories:** US-17.
 
 #### FR-19 — One grouped alert per campaign per day · P1
-**Statement.** All active anomalies for the same campaign and metric date shall be grouped into **one alert**; its severity is the **highest** severity among them, and its headline describes the most severe anomaly, with the others listed below.
+**Statement.** All active anomalies for the same campaign and metric date shall be grouped into **one alert**; its severity is the **highest** severity among them, and its headline describes the most severe anomaly, with the others listed below. **Exception (D26):** `cpa` and `cvr` anomalies are evidence only: they join an alert only when `cost`, `clicks`, `impressions` or `conversions` is also anomalous that day, and they never open an alert, raise its severity or lead the headline.
 
 **Rules.** If a later run adds an anomaly to an existing alert, the alert is updated (not duplicated) and a new notification is sent only if severity increases. Unique key: `(campaign_id, metric_date)`.
 

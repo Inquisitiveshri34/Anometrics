@@ -42,7 +42,7 @@
 | Alerts | Plain language, money in her currency, one clear next step | [alert-message-spec](../detection/alert-message-spec.md): headline without jargon, "what to check" line |
 | Volume | Few alerts; no spam on normal weekends | Minimum-volume rule, MAD option, seasonality check in evaluation |
 | Dashboard | Big numbers first, trend second | KPI cards at the top; chart below |
-| Setup | Little or nothing to configure | Sensible defaults (14-day window, threshold 3) |
+| Setup | Little or nothing to configure | Sensible defaults (14-day window, threshold 3.5) |
 | Email | Readable on a phone | Short subject; key sentence in the first line |
 
 ---

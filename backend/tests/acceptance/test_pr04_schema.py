@@ -101,7 +101,7 @@ def test_detection_settings_defaults(sql):
     row = sql("SELECT * FROM detection_settings WHERE account_id = :a", a=acc)[0]
     assert row["method"] == "zscore"
     assert row["window_days"] == 14
-    assert float(row["threshold"]) == pytest.approx(3.0)
+    assert float(row["threshold"]) == pytest.approx(3.5)
     assert row["min_history_days"] == 7
     assert row["lookback_days"] == 3
     assert row["conversion_lag_days"] == 2

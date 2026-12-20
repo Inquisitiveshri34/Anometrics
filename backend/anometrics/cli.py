@@ -323,6 +323,47 @@ def _has_google_ads_accounts() -> bool:
     return has_active_accounts(get_engine())
 
 
+@app.command("evaluate")
+def evaluate_command(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Dataset manifest (YAML).")],
+    grid: Annotated[
+        str, typer.Option("--grid", help="default (36 points) or quick (defaults).")
+    ] = "default",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output folder (default docs/evaluation/results/<id>)."),
+    ] = None,
+) -> None:
+    """Replay a labelled dataset for a grid of settings and write precision/recall results."""
+    from anometrics.db.session import get_engine
+    from anometrics.evaluation.grid import build_grid
+    from anometrics.evaluation.replay import evaluate_dataset
+    from anometrics.evaluation.report import append_experiment_log, git_commit, write_report
+    from anometrics.sources.manifest import ManifestError, load_manifest
+
+    if grid not in ("default", "quick", "variants"):
+        raise typer.BadParameter("must be 'default', 'quick' or 'variants'", param_hint="--grid")
+    repo = Path(__file__).resolve().parents[2]
+    try:
+        dataset_id = load_manifest(manifest).dataset_id
+        sub = Path("variants") if grid == "variants" else Path()
+        target = out or repo / "docs" / "evaluation" / "results" / dataset_id / sub
+        evaluation = evaluate_dataset(manifest, build_grid(grid), main_engine=get_engine())
+    except (AnometricsError, ManifestError) as exc:
+        typer.echo(f"{getattr(exc, 'code', 'MANIFEST_INVALID')}: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    write_report(evaluation, target, repo=repo, grid=grid)
+    if out is None:
+        append_experiment_log(
+            repo / "docs" / "evaluation" / "experiment-log.md",
+            evaluation,
+            grid=grid,
+            out=target.relative_to(repo),
+            commit=git_commit(repo),
+        )
+    typer.echo(f"evaluated {dataset_id}: {len(evaluation.points)} grid point(s) -> {target}")
+
+
 @app.command("pipeline")
 def pipeline_command(
     source: Annotated[str, typer.Option("--source", help="dataset, google_ads or all.")],

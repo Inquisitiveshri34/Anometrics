@@ -260,7 +260,7 @@ The `WHERE … IS DISTINCT FROM` clause makes unchanged rows a no-op, so a re-ru
 | account_id | uuid | | PK, FK accounts CASCADE |
 | method | text | `'zscore'` | `IN ('zscore','mad')` |
 | window_days | smallint | 14 | 7–56 |
-| threshold | numeric(3,1) | 3.0 | 2.0–5.0 |
+| threshold | numeric(3,1) | 3.5 | 2.0–5.0 |
 | min_history_days | smallint | 7 | 5–window_days |
 | lookback_days | smallint | 3 | 1–14 |
 | conversion_lag_days | smallint | 2 | 0–7 |

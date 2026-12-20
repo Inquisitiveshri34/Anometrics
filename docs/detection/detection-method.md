@@ -167,7 +167,7 @@ A metric on a target date becomes an anomaly when **all** are true:
 1. A baseline exists (§4) — else skip `INSUFFICIENT_HISTORY`.
 2. The value is defined — else skip `UNDEFINED`.
 3. The campaign passes the metric's **minimum-volume** rule (§5.4) — else skip `LOW_VOLUME`.
-4. **|z| ≥ threshold** (default 3.0).
+4. **|z| ≥ threshold** (default 3.5, D24).
 
 ### 5.4 Minimum-volume rules
 
@@ -208,7 +208,11 @@ Why: with 8 clicks a day, CVR swings between 0% and 25% by chance. Such swings a
 | **warning** | Bad direction and threshold ≤ \|z\| below the critical conditions |
 | **info** | Good direction and \|z\| ≥ threshold |
 
-Info alerts appear in-app only by default (FR-10 rule 4). The alert's severity is the highest of its anomalies (FR-19).
+Info alerts appear in-app only by default (FR-10 rule 4). The alert's severity is the highest of its anomalies (FR-19), **except that `cpa` and `cvr` never count** (§6.3).
+
+### 6.3 CPA and CVR are evidence only (D26)
+
+`cpa` and `cvr` are stored as anomalies like any other, but they never open an alert, never raise its severity and never lead its headline or send a notification. They appear on the alert as supporting evidence only when `cost`, `clicks`, `impressions` or `conversions` is also anomalous on the same campaign-day. If such an anchor is later retracted, they are detached from the alert; an alert whose only members would be `cpa`/`cvr` does not exist. `cpc` and `ctr` are unchanged, and the zero-conversion rule (§7) is unchanged. Reason: with few conversions the CPA and CVR baselines are tight, and ordinary count noise gives large z-scores; in the evaluation they matched 3 of 87 planted detections on `synthetic_v1` and none on the hold-out sets. Trade-off: a drop in conversion efficiency with normal volumes is not alerted; candidate v1.1 fix: count-aware tests.
 
 ---
 
@@ -355,6 +359,19 @@ If daily values were bell-shaped and independent, P(|z| ≥ 3) ≈ 0.27% per che
 
 That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad data has weekly cycles and heavier tails, so the real rate will be higher; minimum-volume rules, the MAD option and grouping (several metrics → one alert) push it back down. The evaluation measures the real number instead of trusting this estimate.
 
+### 11.3 Measured (PR-25)
+
+The real rate is far above the estimate. At the first defaults (threshold 3.0, CPA/CVR alerting) the replay gave 1.8 to 3.75 false alarms per campaign-month. After D24 and D26 (threshold 3.5, CPA/CVR evidence only), on the four synthetic sets (details in the [evaluation report](../evaluation/evaluation-report.md)):
+
+| Dataset | Precision | Recall (all / major) | False alarms per campaign-month | Median delay |
+| --- | --- | --- | --- | --- |
+| `synthetic_v1` | 36.4% | 87% / 86% | 0.77 | 1 |
+| `synthetic_seasonal_v1` | 44.4% | 100% / 100% | 0.30 | 1 |
+| `synthetic_small_v1` | 20.0% | 75% / 67% | 0.71 | 1 |
+| `synthetic_shift_v1` | 35.7% | 100% / 100% | 1.07 | 1 |
+
+The false-alarm target is met on three of four sets; **the 70% precision target is not met**. The conversions z-score pass no longer retracts a zero-conversion anomaly while the rule still holds (found by this evaluation).
+
 ### 11.2 Evaluation grid (FR-26)
 
 | Parameter | Values tried |
@@ -364,7 +381,7 @@ That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad dat
 | threshold | 2.5, 3.0, 3.5 |
 | zero_conv_min_baseline | 3, 5 |
 
-18 base combinations (× 2 zero-conversion settings), each scored for precision, recall, F1, median detection delay and false alarms per campaign-month on each labelled dataset. Defaults are chosen from the results and recorded in the decision log.
+18 base combinations (× 2 zero-conversion settings = 36 points), each scored for precision, recall, F1, median detection delay and false alarms per campaign-month on each labelled dataset. Defaults are chosen from the results and recorded in the decision log.
 
 ---
 
@@ -379,7 +396,7 @@ That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad dat
 | **Correlated metrics** | Cost, clicks and CPC move together | Grouped into one alert (FR-19) | Root-cause ordering |
 | **Many checks** | False alarms add up | Threshold 3, volume rules, evaluation | Per-campaign adaptive thresholds |
 | **Very new campaigns** | No detection for 7 days | Clear UI state | Borrow a prior from similar campaigns |
-| **Conversion ratios at low counts** | `cpa`/`cvr` can be critical on ordinary count noise (3 of 8 critical alerts on `synthetic_mini`) | Open decision [OD6](../planning/decision-log.md#od6--severity-of-conversion-ratio-metrics-cpa-cvr-at-low-conversion-counts-decide-in-pr-25), risk R19 | Decided with PR-25 per-metric precision |
+| **Conversion ratios at low counts** | `cpa`/`cvr` gave critical alerts on ordinary count noise; now evidence only (D26), so a conversion-efficiency drop with normal volumes is **not alerted** | D26, risk R19 | Count-aware tests for ratio metrics (v1.1) |
 | **Not a cause finder** | Says *what* changed, not *why* | "What to check" hints | v2 root-cause features |
 
 ---
@@ -390,7 +407,7 @@ That is just under the target of ≤ 1 per campaign-month (PRD §8). Real ad dat
 | --- | --- | --- | --- |
 | method | zscore | zscore, mad | `detection_settings.method` |
 | window_days (W) | 14 | 7–56 | `window_days` |
-| threshold | 3.0 | 2.0–5.0 | `threshold` |
+| threshold | 3.5 | 2.0–5.0 | `threshold` |
 | min_history_days | 7 | 5–W | `min_history_days` |
 | max_excluded | 3 | fixed in v1 | code constant |
 | conversion_lag_days | 2 | 0–7 | `conversion_lag_days` |
