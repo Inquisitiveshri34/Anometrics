@@ -188,14 +188,17 @@ def test_a_missing_manifest_leaves_a_failed_run_that_the_banner_shows(
     result = cli(
         "pipeline", "--source", "dataset", "--manifest", tmp_path / "nope.yaml", expect_exit=1
     )
-    assert "MANIFEST_INVALID" in result.output and "nope.yaml" in result.output
+    shown = [ln for ln in result.output.splitlines() if not ln.startswith("{")]  # not log lines
+    assert any(ln.startswith("MANIFEST_INVALID: cannot read") for ln in shown)
+    assert any(ln.endswith("nope.yaml (file not found)") for ln in shown)
+    assert "Errno" not in "\n".join(shown)  # the cause is not repeated; the log has the detail
 
     runs = sql(
         "SELECT status, error_code, error_message FROM job_runs "
         "WHERE parent_run_id IS NULL AND status = 'failed'"
     )
     assert len(runs) == 1 and runs[0]["error_code"] == "MANIFEST_INVALID"
-    assert "nope.yaml" in runs[0]["error_message"]
+    assert runs[0]["error_message"] == f"cannot read {tmp_path / 'nope.yaml'} (file not found)"
 
     status = api.get("/status").json()
     assert status["data_stale"] is True and status["reason"] == "last_run_failed"
