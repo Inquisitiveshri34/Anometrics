@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Alert workflow, mutes, notifications and unread badge: status changes with notes and history (one by one or in bulk), campaign mutes that store alerts without notifying, in-app notifications with an unread count, and a notifications panel; `demo seed --fixture e2e` now rebuilds the demo data from scratch
 - Authentication, account scope, login UI: argon2id passwords, JWT access tokens, rotating refresh cookie with reuse detection, login lockout, `/me`, 404 for anything outside the user's accounts, `users add`/`users link` CLI, login page with silent refresh, user menu with log out, and a not-found page
 
+### Fixed
+
+- Chart y-axis labels no longer repeat on small ranges: whole-number steps when the range allows, otherwise the decimals the step needs (₹8.50); large values keep none
+
 ## [0.1.0] — MVP
 
 Milestones M0–M4: from an empty repository to a working dashboard on synthetic data.

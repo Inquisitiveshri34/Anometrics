@@ -14,7 +14,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import type { Series } from '../../../core/api/api-client';
-import { formatAxisValue, formatDay, formatSeriesValue } from '../../format';
+import { formatAxisValue, formatDay, formatSeriesValue, tickStep } from '../../format';
 
 Chart.register(
   LineController,
@@ -65,6 +65,9 @@ function eachDay(from: string, to: string): string[] {
 }
 
 /** The dates on the x axis: the whole range when given, so days without data are visible gaps. */
+/** Below this height (in value units) whole-number ticks would be too few to read. */
+const WHOLE_STEP_MIN_SPAN = 4;
+
 export function axisDays(series: Series, range: DayRange | null): string[] {
   const dates = series.points.map((p) => p.date);
   if (range) {
@@ -88,6 +91,13 @@ export function buildChartConfig(
       const point = byDate.get(day);
       return point ? read(point) : null;
     });
+  // Height of the plotted values (the normal range included): decides whether whole-number ticks fit.
+  const plotted = [
+    ...pick((p) => p.value),
+    ...pick((p) => p.band_low),
+    ...pick((p) => p.band_high),
+  ].filter((v): v is number => v !== null);
+  const valueSpan = plotted.length > 0 ? Math.max(...plotted) - Math.min(...plotted) : 0;
   const anomalyAt = (index: number): Anomaly | null => byDate.get(days[index])?.anomaly ?? null;
   const money = (v: number | null) => formatSeriesValue(series.unit, series.currency_code, v);
   const severityAt = (index: number) => anomalyAt(index)?.severity ?? null;
@@ -176,7 +186,18 @@ export function buildChartConfig(
         y: {
           beginAtZero: false,
           ticks: {
-            callback: (value) => formatAxisValue(series.unit, series.currency_code, Number(value)),
+            // Whole-number steps whenever the range is wide enough; otherwise the labels below
+            // show the decimals the step needs, so no two ticks read the same.
+            ...(series.unit !== 'ratio' && valueSpan >= WHOLE_STEP_MIN_SPAN
+              ? { precision: 0 }
+              : {}),
+            callback: (value, _index, ticks) =>
+              formatAxisValue(
+                series.unit,
+                series.currency_code,
+                Number(value),
+                tickStep(ticks.map((t) => t.value)),
+              ),
           },
         },
       },
