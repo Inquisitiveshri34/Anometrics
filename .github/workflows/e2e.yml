@@ -48,7 +48,7 @@ jobs:
             -e API_UPSTREAM=http://api:8000 anometrics-web:lhci
           sleep 5
           chrome="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
-          CHROME_PATH="$chrome" npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.json
+          CHROME_PATH="$chrome" npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.ci.js
         working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: always()
