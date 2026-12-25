@@ -50,7 +50,7 @@ jobs:
           chrome="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
           CHROME_PATH="$chrome" npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.ci.js
         working-directory: frontend
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: playwright-report
