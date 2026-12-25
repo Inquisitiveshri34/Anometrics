@@ -4,7 +4,32 @@
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 48rem;
+  min-width: 70rem;
+  /* Fixed columns: the header does not re-flow when the rows replace the loading skeleton. */
+  table-layout: fixed;
+}
+th.select {
+  width: 3rem;
+}
+th:nth-child(2) {
+  width: 7rem;
+}
+th:nth-child(3) {
+  width: 8rem;
+}
+th:nth-child(4),
+th:nth-child(5) {
+  width: 11rem;
+}
+th:nth-child(7) {
+  width: 8rem;
+}
+.scroll {
+  /* Keeps the pager below the first screen while the list loads, so it does not jump. */
+  min-height: 24rem;
+}
+.scroll.loading {
+  min-height: 50rem;
 }
 th,
 td {

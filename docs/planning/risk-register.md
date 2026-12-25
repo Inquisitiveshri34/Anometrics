@@ -5,9 +5,9 @@
 | Field | Value |
 | --- | --- |
 | Document | `docs/planning/risk-register.md` |
-| Version | 0.2 (draft — supersedes the risk table in `02-project-description.md` §8) |
+| Version | 1.0 (release statuses; supersedes the risk table in `02-project-description.md` §8) |
 | Author / owner of all risks | Diya Shrivastava |
-| Last updated | 2026-12-17 |
+| Last updated | 2026-12-21 |
 | Review cadence | Weekly (5 minutes in the end-of-week routine) and at every milestone exit |
 | Related | [development-plan](development-plan.md) · [decision-log](decision-log.md) · [04-project-scope](../04-project-scope.md) |
 
@@ -52,11 +52,11 @@ Scores below are **after** planned mitigations are in place ("residual"), with t
 | ID | Risk | Category | Inherent (L×I) | Residual (L×I) | Trigger / early warning | Mitigation | Contingency | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **R1** | Google Ads **test accounts return no metrics**, so detection can't be shown on API data | Data | 5×4 = 20 | 5×3 = **15** | Confirmed by Google forum answers (fact, not a guess) | Dataset path is first-class (D12, D22); API path proves integration; fixtures with metric rows test the adapter | Optional production account with written permission and Explorer access | **Accepted, mitigated** |
-| **R3** | **Late conversions** make recent days look like drops | Detection | 4×4 = 16 | 4×3 = **12** | Conversion-drop alerts retracted next day; synthetic replay shows drops on recent days | Lookback re-ingest (D5); conversion lag (D15); zero-conversion rule requires normal clicks | Increase lag to 3; raise `zero_conv_min_baseline` | Open |
-| **R4** | **Weekly seasonality** (weekend dips) triggers false alarms | Detection | 4×3 = 12 | 3×3 = **9** | Many alerts on Sat/Sun in `synthetic_seasonal_v1`; user false-positive marks cluster on weekends | Measure in evaluation; MAD option; volume rules | Add same-weekday baseline (AN-900) in v1.1 or pull into v1 if the evaluation demands it | Open |
-| **R5** | **Small campaigns** produce noisy ratios | Detection | 4×3 = 12 | 4×2 = **8** | Alerts on campaigns with < 30 clicks/day | Minimum-volume rules (D4); `synthetic_small_v1` | Raise thresholds; hide ratio checks for small campaigns entirely | Open |
+| **R3** | **Late conversions** make recent days look like drops | Detection | 4×4 = 16 | 4×3 = **12** | Conversion-drop alerts retracted next day; synthetic replay shows drops on recent days | Lookback re-ingest (D5); conversion lag (D15); zero-conversion rule requires normal clicks | Increase lag to 3; raise `zero_conv_min_baseline` | Accepted for v1: conversion lag 2 days; the zero-conversion retraction bug was fixed (PR-25) |
+| **R4** | **Weekly seasonality** (weekend dips) triggers false alarms | Detection | 4×3 = 12 | 3×3 = **9** | Many alerts on Sat/Sun in `synthetic_seasonal_v1`; user false-positive marks cluster on weekends | Measure in evaluation; MAD option; volume rules | Add same-weekday baseline (AN-900) in v1.1 or pull into v1 if the evaluation demands it | Accepted for v1: measured in PR-25; same-weekday baseline deferred to v1.1 (D25) |
+| **R5** | **Small campaigns** produce noisy ratios | Detection | 4×3 = 12 | 4×2 = **8** | Alerts on campaigns with < 30 clicks/day | Minimum-volume rules (D4); `synthetic_small_v1` | Raise thresholds; hide ratio checks for small campaigns entirely | Accepted for v1: `synthetic_small_v1` precision 20%; documented in the evaluation report |
 | **R6** | **Alert floods** when metrics move together or on persistent changes | Product | 4×3 = 12 | 3×3 = **9** | > 3 alerts/day for one campaign in replay; repeated alerts after a level shift | Grouping (D9); exclusion cap; mute (FR-21); severity-increase-only re-notify | Daily digest email option | Open |
-| **R14** | **Synthetic data is too easy**, making evaluation look better than reality | Evaluation | 4×3 = 12 | 4×3 = **12** | Near-perfect scores on `synthetic_v1` | Multiple synthetic sets with seasonality, small volumes, shifts, gradual drift; public dataset if available (OD5); report limitations honestly | State clearly in the report and README that results are on synthetic data | Open |
+| **R14** | **Synthetic data is too easy**, making evaluation look better than reality | Evaluation | 4×3 = 12 | 4×3 = **12** | Near-perfect scores on `synthetic_v1` | Multiple synthetic sets with seasonality, small volumes, shifts, gradual drift; public dataset if available (OD5); report limitations honestly | State clearly in the report and README that results are on synthetic data | Accepted: stated in the evaluation report (3 to 15 anomalies per set) and the README |
 | **R19** | **False critical alerts from conversion-ratio metrics** (`cpa`, `cvr`) when conversions are low: ordinary count noise gives a large z-score and a critical severity | Detection | 4×3 = 12 | 3×3 = **9** | Critical `cpa`/`cvr` alerts on campaigns with no planted anomaly in replay (3 of 8 critical alerts on `synthetic_mini`); user false-positive marks on CPA alerts | Alerts are grouped (D9); minimum-volume rules (D4); decision OD6 to be settled with per-metric precision from the PR-25 evaluation | Mitigated: `cpa`/`cvr` are evidence only (D26); remaining gap is a conversion-efficiency drop with normal volumes | Mitigated (D26) |
 
 ### Technical risks
@@ -82,7 +82,7 @@ Scores below are **after** planned mitigations are in place ("residual"), with t
 
 | ID | Risk | Category | Inherent | Residual | Trigger | Mitigation | Contingency | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **R10** | **Scope creep** (ML models, more platforms, extra features) | Scope | 4×4 = 16 | 3×4 = **12** | New items appear in a milestone without a decision entry | Fixed v1 scope (04-project-scope); scope change process; parking lot | Move P2 items to v1.1 | Open |
+| **R10** | **Scope creep** (ML models, more platforms, extra features) | Scope | 4×4 = 16 | 3×4 = **12** | New items appear in a milestone without a decision entry | Fixed v1 scope (04-project-scope); scope change process; parking lot | Move P2 items to v1.1 | Closed at v1: scope held; v1.1 items listed in the README roadmap |
 | **R16** | **Time conflicts** with coursework, exams, applications | Schedule | 5×4 = 20 | 4×4 = **16** | Two weeks in a row under 8 hours | Half-weeks planned for exams; buffer week; small PRs that leave `main` working | Fallback plan (development-plan §9) | Open |
 | **R17** | **Angular learning curve** slows the frontend | Skills | 3×3 = 9 | 3×3 = **9** | PR-13/14 take more than twice their estimate | Start with the official tutorial-sized shell; signals and standalone components only; generated API client | Simplify UI (fewer screens, plain tables), keep the chart | Open |
 | **R8** | **Email deliverability** (spam folder, provider limits) | Ops | 3×2 = 6 | 3×2 = **6** | Test emails land in spam; send failures | In-app is the primary channel; transactional provider or SMTP chosen in OD2; delivery status shown | Use in-app only for the demo; show mailpit captures | Open |

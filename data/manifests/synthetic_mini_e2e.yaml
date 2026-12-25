@@ -1,0 +1,121 @@
+# E2E-only variant of synthetic_mini: identical generator settings and the same four anomalies M01-M04, plus extras.
+# The extras are all older than M04 (2026-02-09) and avoid Campaign X (C1), so the newest critical alert
+# stays the one the specs open first, and the specs that mute a campaign do not touch Campaign X.
+schema_version: 1
+dataset_id: synthetic_mini_e2e
+title: Synthetic mini for the E2E suite (synthetic_mini plus extra critical anomalies)
+description: synthetic_mini plus 8 extra planted anomalies, so the E2E suite (which acknowledges critical alerts) never runs out of open critical alerts, also with --repeat-each=3.
+source: synthetic
+licence:
+  name: generated
+  url: null
+  allows_redistribution: true
+  notes: Created by `anometrics data generate`
+file:
+  path: ../raw/synthetic_mini_e2e.csv
+  format: csv
+  delimiter: ","
+  encoding: utf-8
+  header: true
+checksum_sha256: "87da6b9cd929643b8799db6301da95a69f3dd4cc9b42ca49d69009bc22f8af84"
+date_range:
+  start: 2026-01-01
+  end: 2026-02-14
+timezone: Asia/Kolkata
+currency: INR
+money_unit: units
+column_map:
+  metric_date: date
+  account_external_id: account
+  campaign_external_id: campaign
+  campaign_name: campaign_name
+  campaign_status: campaign_status
+  impressions: impr
+  clicks: clicks
+  cost: spend
+  conversions: conv
+  conversion_value: revenue
+accounts:
+  - code: ACC1
+    name: Décor Store
+  - code: ACC2
+    name: Client B Fitness
+generator:
+  seed: 7
+  days: 45
+  weekday_multipliers: [1.0, 1.02, 1.03, 1.0, 0.97, 0.85, 0.80]
+  lag_profile: [0.70, 0.20, 0.07, 0.03]
+  profiles:
+    search_large:
+      base_impressions: 20000
+      trend_pct_per_30d: 2
+      noise_cv: 0.06
+      base_ctr: 0.03
+      base_cpc: 9.5
+      cpc_noise_sd: 0.05
+      base_cvr: 0.03
+      avg_order_value: 1800
+      daily_budget: 8000
+    search_mid:
+      base_impressions: 12000
+      trend_pct_per_30d: 0
+      noise_cv: 0.08
+      base_ctr: 0.035
+      base_cpc: 8.0
+      cpc_noise_sd: 0.06
+      base_cvr: 0.03
+      avg_order_value: 1500
+      daily_budget: 5000
+  accounts:
+    - code: ACC1
+      name: Décor Store
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C1, name: Campaign X, profile: search_large}
+        - {code: C2, name: Search - Brand, profile: search_large}
+        - {code: C5, name: Search - Generic, profile: search_mid}
+    - code: ACC2
+      name: Client B Fitness
+      currency: INR
+      timezone: Asia/Kolkata
+      campaigns:
+        - {code: C3, name: Search - Memberships, profile: search_large}
+        - {code: C4, name: Search - Trials, profile: search_large}
+        - {code: C6, name: Search - Classes, profile: search_mid}
+injected_anomalies:
+  - {id: M01, account: ACC1, campaign: C1, type: budget_spike, start: 2026-01-25,
+     params: {factor: 3.5}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Budget typo}
+  - {id: M02, account: ACC1, campaign: C2, type: zero_out, start: 2026-01-30, duration_days: 2,
+     expected_metrics: [conversions], expected_severity: critical, note: Tag removed in a site deploy}
+  - {id: M03, account: ACC2, campaign: C3, type: cpc_spike, start: 2026-02-04,
+     params: {factor: 2.5}, expected_metrics: [cpc, cost], note: Bid change}
+  - {id: M04, account: ACC2, campaign: C4, type: delivery_stop, start: 2026-02-09,
+     params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: Campaign stopped delivering}
+  - {id: E01, account: ACC1, campaign: C2, type: budget_spike, start: 2026-02-03,
+     params: {factor: 4.0}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+  - {id: E02, account: ACC1, campaign: C5, type: budget_spike, start: 2026-02-06,
+     params: {factor: 4.0}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+  - {id: E03, account: ACC2, campaign: C6, type: budget_spike, start: 2026-02-07,
+     params: {factor: 4.0}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+  - {id: E04, account: ACC2, campaign: C3, type: delivery_stop, start: 2026-01-20,
+     params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+  - {id: E05, account: ACC1, campaign: C2, type: delivery_stop, start: 2026-02-08,
+     params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+  - {id: E06, account: ACC2, campaign: C4, type: budget_spike, start: 2026-01-18,
+     params: {factor: 4.0}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+  - {id: E07, account: ACC1, campaign: C5, type: delivery_stop, start: 2026-01-16,
+     params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+  - {id: E08, account: ACC2, campaign: C6, type: delivery_stop, start: 2026-01-22,
+     params: {factor: 0.05}, expected_metrics: [cost, clicks, impressions],
+     expected_severity: critical, note: E2E extra}
+labels_file: ../labels/synthetic_mini_e2e.labels.csv

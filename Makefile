@@ -57,7 +57,7 @@ seed-demo:
 	docker compose exec -T api anometrics demo seed --manifest ../data/manifests/synthetic_mini.yaml
 
 seed-e2e:
-	docker compose exec -T api anometrics demo seed --manifest ../data/manifests/synthetic_mini.yaml --fixture e2e
+	docker compose exec -T api anometrics demo seed --manifest ../data/manifests/synthetic_mini_e2e.yaml --fixture e2e
 
 api-client:
 	cd backend && uv run python scripts/export_openapi.py
