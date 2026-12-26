@@ -11,7 +11,9 @@ test.describe('signed out', () => {
     await page.getByTestId('login-password').fill(DEMO_PASSWORD);
     await page.getByTestId('login-submit').click();
     await expect(page).toHaveURL(/\/overview/);
-    await expect(page.getByTestId('account-switcher').locator('option')).toHaveText(['Décor Store']);
+    await expect(page.getByTestId('account-switcher').locator('option')).toHaveText([
+      'Décor Store',
+    ]);
   });
 
   test('a wrong password shows a clear message', async ({ page }) => {
@@ -60,11 +62,30 @@ test.describe('as meera', () => {
       data: { email: 'arjun@example.com', password: DEMO_PASSWORD },
     });
     const token = (await login.json()).access_token as string;
-    const alerts = await (await arjun.get('/api/v1/alerts', { headers: { Authorization: `Bearer ${token}` } })).json();
+    const alerts = await (
+      await arjun.get('/api/v1/alerts', { headers: { Authorization: `Bearer ${token}` } })
+    ).json();
     const foreignId = alerts.items[0].id as string;
     await arjun.dispose();
 
     await page.goto(`/alerts/${foreignId}`);
     await expect(page.getByTestId('not-found')).toBeVisible();
+  });
+
+  test('E2E-12: reloading three tabs together keeps every tab signed in', async ({
+    context,
+    page,
+  }) => {
+    const tabs = [page, await context.newPage(), await context.newPage()];
+    for (const tab of tabs) {
+      await tab.goto('/overview');
+      await expect(tab.getByTestId('kpi-card-cost')).toBeVisible();
+    }
+
+    // Every tab refreshes on load; the lock makes them use the rotated cookie in turn.
+    await Promise.all(tabs.map((tab) => tab.reload()));
+    for (const tab of tabs) {
+      await expect(tab.getByTestId('kpi-card-cost')).toBeVisible();
+    }
   });
 });
