@@ -134,10 +134,17 @@ def test_cloud_signing_key_must_be_long_enough():
         Settings(anometrics_env="cloud", jwt_signing_key="short")
 
 
-def test_cloud_engine_needs_an_explicit_database_url():
+def test_cloud_engine_needs_an_explicit_database_url(monkeypatch: pytest.MonkeyPatch):
+    from anometrics.core.config import get_settings
+
+    # The integration fixtures set DATABASE_URL for the app; this unit test is about the
+    # absence of one, so it must not inherit whatever ran before it.
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    get_settings.cache_clear()
     with pytest.raises(ValueError, match="DATABASE_URL"):
         Settings(anometrics_env="cloud", jwt_signing_key="k" * 32).require_explicit_database_url()
     Settings(
         anometrics_env="cloud", jwt_signing_key="k" * 32, database_url="postgresql+psycopg://u@h/d"
     ).require_explicit_database_url()
     Settings(anometrics_env="local").require_explicit_database_url()
+    get_settings.cache_clear()

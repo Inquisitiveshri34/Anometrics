@@ -1,4 +1,5 @@
 """Shared pytest fixtures. Later PRs add database and API helpers to this file."""
+
 from __future__ import annotations
 
 import os
@@ -59,10 +60,18 @@ from tests.helpers.db import (  # noqa: E402
 
 
 @pytest.fixture(scope="session")
-def migrated_db_url() -> str:
+def monkeypatch_session() -> Iterator[pytest.MonkeyPatch]:
+    """A session-scoped MonkeyPatch, so fixture env changes are restored at the end."""
+    patch = pytest.MonkeyPatch()
+    yield patch
+    patch.undo()
+
+
+@pytest.fixture(scope="session")
+def migrated_db_url(monkeypatch_session: pytest.MonkeyPatch) -> str:
     url = database_url_for_tests()
     ensure_database(url)
-    os.environ["DATABASE_URL"] = url
+    monkeypatch_session.setenv("DATABASE_URL", url)
     reset_app_caches()
     from alembic import command
 
